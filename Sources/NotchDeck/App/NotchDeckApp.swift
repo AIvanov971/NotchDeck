@@ -1,0 +1,92 @@
+import SwiftUI
+import AppKit
+
+@main
+struct NotchDeckApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    var body: some Scene {
+        MenuBarExtra("NotchDeck", systemImage: "rectangle.topthird.inset.filled") {
+            MenuContent(delegate: appDelegate)
+        }
+    }
+}
+
+private struct MenuContent: View {
+    let delegate: AppDelegate
+
+    var body: some View {
+        Button("Settings…") { delegate.showSettings() }
+            .keyboardShortcut(",")
+        Button(delegate.vm.isPaused ? "Resume NotchDeck" : "Pause NotchDeck") {
+            delegate.vm.isPaused.toggle()
+            if delegate.vm.isPaused { delegate.vm.onRequestCollapse?() }
+        }
+        Divider()
+        Button("Quit NotchDeck") { NSApp.terminate(nil) }
+            .keyboardShortcut("q")
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private(set) static weak var shared: AppDelegate?
+
+    let vm = NotchViewModel()
+    private var windowController: NotchWindowController?
+    private var mediaKeys: MediaKeyController?
+    private var settingsWindow: NSWindow?
+
+    override init() {
+        super.init()
+        AppDelegate.shared = self
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+
+        let args = CommandLine.arguments
+        if let flag = args.firstIndex(of: "--render-previews") {
+            let path = args.indices.contains(flag + 1) ? args[flag + 1] : "previews"
+            PreviewRenderer.run(outputDirectory: URL(fileURLWithPath: path))
+            NSApp.terminate(nil)
+            return
+        }
+
+        let controller = NotchWindowController(vm: vm)
+        controller.start()
+        windowController = controller
+
+        vm.start()
+
+        let keys = MediaKeyController(vm: vm)
+        if vm.settings.replaceSystemHUD { keys.start(promptForPermission: false) }
+        mediaKeys = keys
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        vm.nowPlaying.stop()
+        mediaKeys?.stop()
+    }
+
+    /// Turns the volume/brightness HUD replacement on or off (called from Settings).
+    func setHUDEnabled(_ enabled: Bool) {
+        vm.settings.replaceSystemHUD = enabled
+        if enabled { mediaKeys?.start(promptForPermission: true) } else { mediaKeys?.stop() }
+    }
+
+    func showSettings() {
+        vm.onRequestCollapse?()
+        if settingsWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 460),
+                                  styleMask: [.titled, .closable, .miniaturizable],
+                                  backing: .buffered, defer: false)
+            window.title = "NotchDeck Settings"
+            window.isReleasedWhenClosed = false
+            window.contentViewController = NSHostingController(rootView: SettingsView(vm: vm))
+            window.center()
+            settingsWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+}
