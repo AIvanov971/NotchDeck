@@ -9,6 +9,7 @@ import SwiftUI
 enum PreviewRenderer {
     static func run(outputDirectory: URL) {
         try? FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
+        Notifier.shared.isEnabled = false
 
         let vm = NotchViewModel()
         vm.notchSize = CGSize(width: 185, height: 32)

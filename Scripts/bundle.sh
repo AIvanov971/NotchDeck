@@ -8,6 +8,11 @@
 #   ARCHS="arm64" Scripts/bundle.sh             # faster, Apple silicon only
 #
 # By default the app is a universal binary (Apple silicon + Intel).
+# Output: build/NotchDeck.app and build/NotchDeck.zip (the zip is what gets released).
+#
+# The app is assembled and signed in a temporary folder first. Folders synced by
+# iCloud Drive (e.g. Documents) keep re-adding Finder metadata to .app bundles,
+# which codesign rejects, so signing inside the project folder can fail at random.
 #
 # Ad-hoc signing (the default) works, but macOS may forget granted permissions
 # (Accessibility, Calendar) after each rebuild because the signature changes.
@@ -20,7 +25,11 @@ SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 ARCHS="${ARCHS:-arm64 x86_64}"
 MIN_MACOS="14.0"
 BUILD="$ROOT/build"
-APP="$BUILD/NotchDeck.app"
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/notchdeck-bundle.XXXXXX")"
+trap 'rm -rf "$STAGE"' EXIT
+APP="$STAGE/NotchDeck.app"
+FINAL_APP="$BUILD/NotchDeck.app"
+ZIP="$BUILD/NotchDeck.zip"
 ADAPTER_SRC="$ROOT/Vendor/mediaremote-adapter"
 ADAPTER_BUILD="$BUILD/mediaremote-adapter"
 
@@ -38,8 +47,7 @@ for ARCH in $ARCHS; do
     SLICES+=("$BUILD/slices/NotchDeck-$ARCH")
 done
 
-echo "==> Assembling $APP"
-rm -rf "$APP"
+echo "==> Assembling NotchDeck.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create "${SLICES[@]}" -output "$APP/Contents/MacOS/NotchDeck"
 echo "    architectures: $(lipo -archs "$APP/Contents/MacOS/NotchDeck")"
@@ -86,4 +94,10 @@ fi
 codesign --force --sign "$SIGN_IDENTITY" "$APP"
 codesign --verify --strict "$APP"
 
-echo "==> Done: $APP"
+echo "==> Packaging"
+rm -f "$ZIP"
+ditto -c -k --keepParent "$APP" "$ZIP"
+rm -rf "$FINAL_APP"
+ditto "$APP" "$FINAL_APP"
+
+echo "==> Done: $FINAL_APP and $ZIP"

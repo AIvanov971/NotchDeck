@@ -92,9 +92,11 @@ final class TimerModel {
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     static let shared = Notifier()
     private var requested = false
+    /// Off while rendering previews, so no permission prompt appears.
+    var isEnabled = true
 
     func requestAuthorization() {
-        guard !requested else { return }
+        guard isEnabled, !requested else { return }
         requested = true
         let center = UNUserNotificationCenter.current()
         center.delegate = self
