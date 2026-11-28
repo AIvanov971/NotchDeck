@@ -14,8 +14,9 @@ NotchDeck is a free, open-source app that turns the notch on your MacBook into a
 | **Clipboard history** | The last 25 things you copied, held in memory only. Anything a password manager marks as secret is skipped. |
 | **Timer** | One-click countdowns. The remaining time shows beside the notch, and you get a notification when it ends. |
 | **Battery** | Battery level in the panel header, plus a short charging animation when you plug in. |
+| **Macros** | Record your keyboard and mouse once, then replay it with a click or a shortcut. Change the speed, repeat or loop it, and edit the steps in Macro Studio. Macros use the same JSON files as the Windows version. |
 | **Volume & brightness HUD** | The volume and brightness keys show their level inside the notch instead of the big system pop-up. |
-| **Live activities** | While the panel is closed, small indicators sit beside the notch: artwork and a waveform while music plays, a countdown while a timer runs. |
+| **Live activities** | While the panel is closed, small indicators sit beside the notch: artwork and a waveform while music plays, a countdown while a timer runs, a red **REC** while a macro is recording. |
 
 | Closed, music playing | Volume HUD |
 |---|---|
@@ -25,16 +26,49 @@ NotchDeck is a free, open-source app that turns the notch on your MacBook into a
 |---|---|
 | ![](docs/screenshots/expanded-clipboard.png) | ![](docs/screenshots/expanded-timer.png) |
 
+| Macros | Recording a macro |
+|---|---|
+| ![](docs/screenshots/expanded-macros.png) | ![](docs/screenshots/collapsed-recording.png) |
+
 Macs without a notch, and external displays, get a small "virtual notch" at the top centre of the screen.
 
 ### Also on Windows
 
-**NotchDeck for Windows** brings the same idea to PCs: a black island at the top centre of the screen that opens when you rest the pointer there, with Now Playing, Calendar, File shelf, Clipboard history, Timer and Battery. It also adds a **macro recorder** (record keyboard and mouse, replay with a shortcut, edit steps in Macro Studio), built so AI-driven workflows can be added later. See [windows/README.md](windows/README.md).
+**NotchDeck for Windows** brings the same idea to PCs: a black island at the top centre of the screen that opens when you rest the pointer there, with Now Playing, Calendar, File shelf, Clipboard history, Timer and Battery. It has the same macro recorder, and macros can be shared between the two. See [windows/README.md](windows/README.md).
+
+## Macros
+
+1. Open the notch, go to the **Macros** tab (the lightning bolt) and click **Record**, or press **⌃⌥R** (Control-Option-R) anywhere.
+2. Do the task. A red **REC** and the elapsed time stay beside the notch while you record.
+3. Press **⌃⌥R** again, or open the notch and click **Stop and save**.
+
+The trip to the Stop button and the stop shortcut aren't recorded. Every key or button still held when you stop gets a matching release, so playback never leaves keys stuck.
+
+- **Play** a macro from the list, or press **⌃⌥P** to replay the last one. **Esc** stops playback at any time.
+- **Macro Studio** (menu bar icon → Macro Studio, or the pencil next to a macro):
+  - rename a macro, set its speed (0.25×–4×), repeat count or loop, and give it its own shortcut (e.g. `Ctrl+Alt+1`);
+  - change any step's delay, delete or reorder steps;
+  - add steps by hand: **type text**, **press shortcut**, **wait**, **open an app, file or URL**. These don't depend on where windows are, so they're sturdier than recorded clicks.
+- Macros are saved as JSON in `~/Library/Application Support/NotchDeck/Macros`. Import and export them in Macro Studio. The format is the one documented in [windows/docs/automation.md](windows/docs/automation.md). The Mac adds a `keyCode` field to key steps and `"platform": "macos"`, which Windows ignores.
+
+**Good to know**
+
+- Recording and playback need **Accessibility** permission (System Settings → Privacy & Security → Accessibility). NotchDeck asks the first time you record or play.
+- Recorded clicks use screen positions. If windows move or your display layout changes, clicks land somewhere else. Prefer the typed-text and shortcut steps where you can.
+- **Sharing with Windows:** typed text, waits and recorded key presses work on both. Shortcuts are taken literally: `Ctrl` is Control and `Win` is Command, so a Windows `Ctrl+S` becomes ⌃S on the Mac, not ⌘S. Change it in Macro Studio. Open steps understand common Windows names (`notepad.exe` opens TextEdit, `calc` opens Calculator). Recorded clicks from another computer will land in the wrong place.
+- Recording only listens while you record (and for Esc while a macro plays). Nothing leaves your Mac.
 
 ## Requirements
 
-- macOS 14 Sonoma or later. Apple silicon or Intel.
-- To build from source: Swift 6 (the Xcode **Command Line Tools** are enough; full Xcode is not needed) and, for Now Playing, `cmake`.
+- macOS 14 Sonoma or later, on **Apple silicon or Intel**. The download is a universal app that runs natively on both.
+- You don't need Homebrew or any developer tools to use the app, only to build it from source.
+- To build from source: Swift 6 (the Xcode **Command Line Tools** are enough; full Xcode is not needed) and, for Now Playing, `cmake`. Homebrew works on Intel Macs too (it installs to `/usr/local`).
+
+## Install
+
+1. Download **NotchDeck-v0.2.0.zip** from the [Releases page](https://github.com/AIvanov971/NotchDeck/releases) and unzip it.
+2. Move **NotchDeck.app** to your Applications folder.
+3. This build isn't notarized by Apple, so macOS will block it the first time you open it. Open it once, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
 ## Build and run
 
@@ -47,7 +81,9 @@ make run                  # builds build/NotchDeck.app and opens it
 
 If you cloned without `--recursive`, run `git submodule update --init` first.
 
-Other targets: `make build` (just compile), `make app` (build the `.app`), `make previews` (re-render the screenshots in `docs/screenshots`), `make clean`.
+`make app` builds a universal app (Apple silicon + Intel). For a faster Apple-silicon-only build, use `ARCHS=arm64 make app`.
+
+Other targets: `make build` (just compile), `make test` (run the tests), `make app` (build the `.app`), `make previews` (re-render the screenshots in `docs/screenshots`), `make clean`.
 
 To keep it, copy `build/NotchDeck.app` to `/Applications` and turn on **Launch at login** in Settings.
 
@@ -58,7 +94,7 @@ NotchDeck only asks for a permission when you use the feature that needs it:
 | Permission | Used for |
 |---|---|
 | Calendars | Reading your events. Nothing is changed or sent anywhere. |
-| Accessibility | Catching the volume and brightness keys for the notch HUD. You can turn the HUD off in Settings → Widgets. |
+| Accessibility | Catching the volume and brightness keys for the notch HUD, and recording and playing macros. You can turn either off in Settings → Widgets. |
 | Automation (Music, Spotify) | Only used by the fallback music backend, when the system Now Playing helper can't run. |
 | Notifications | The alert when a timer finishes. |
 
@@ -72,6 +108,7 @@ Settings → Permissions shows what's granted and has buttons that open the righ
 - **Opening and closing** is driven by global mouse-move monitors. When the pointer enters the notch area, the panel opens with a spring animation. After it has been outside the panel for a short delay (configurable), the panel closes. Dragging a file to the notch opens the File shelf.
 - **Now Playing:** since macOS 15.4, Apple only lets its own apps use the private MediaRemote framework. NotchDeck bundles [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter), which runs through the system's `/usr/bin/perl` (allowed to use the framework) and streams JSON updates. If its self-test fails, NotchDeck falls back to AppleScript for Apple Music and Spotify.
 - **Volume and brightness** use a `CGEventTap` together with CoreAudio and the DisplayServices framework.
+- **Macros** record with a `CGEventTap` and replay by posting `CGEvent`s from a background thread. Every posted event is tagged, so playback is never recorded again. Global shortcuts use Carbon's `RegisterEventHotKey`, which needs no extra permission.
 
 ## Project layout
 
@@ -80,8 +117,11 @@ Sources/NotchDeck/
   App/        entry point, settings model, preview renderer
   Notch/      window, hover logic, island shape and views
   Widgets/    Calendar, NowPlaying, Shelf, Clipboard, Timer, Battery, MediaKeys
+  Macros/     models + JSON, recorder, player, shortcuts, Macros tab, Macro Studio
   Settings/   Settings window
-Scripts/      bundle.sh (builds the .app), make-icon.swift
+Tests/        macro format, shortcut and recorder tests (swift test)
+Scripts/      bundle.sh (builds the universal .app), make-icon.swift
+windows/      NotchDeck for Windows
 Vendor/       mediaremote-adapter (git submodule)
 ```
 

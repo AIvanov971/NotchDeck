@@ -5,6 +5,9 @@
 #   Scripts/bundle.sh                           # release build
 #   CONFIG=debug Scripts/bundle.sh              # debug build
 #   SIGN_IDENTITY="My Cert" Scripts/bundle.sh   # sign with a real identity
+#   ARCHS="arm64" Scripts/bundle.sh             # faster, Apple silicon only
+#
+# By default the app is a universal binary (Apple silicon + Intel).
 #
 # Ad-hoc signing (the default) works, but macOS may forget granted permissions
 # (Accessibility, Calendar) after each rebuild because the signature changes.
@@ -14,19 +17,32 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CONFIG="${CONFIG:-release}"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+ARCHS="${ARCHS:-arm64 x86_64}"
+MIN_MACOS="14.0"
 BUILD="$ROOT/build"
 APP="$BUILD/NotchDeck.app"
 ADAPTER_SRC="$ROOT/Vendor/mediaremote-adapter"
 ADAPTER_BUILD="$BUILD/mediaremote-adapter"
 
-echo "==> Building NotchDeck ($CONFIG)"
-swift build -c "$CONFIG" --package-path "$ROOT"
-BIN_DIR="$(swift build -c "$CONFIG" --package-path "$ROOT" --show-bin-path)"
+# Build each architecture in its own scratch folder, then merge with lipo.
+SLICES=()
+for ARCH in $ARCHS; do
+    echo "==> Building NotchDeck ($CONFIG, $ARCH)"
+    SCRATCH="$ROOT/.build/$ARCH"
+    swift build -c "$CONFIG" --package-path "$ROOT" --scratch-path "$SCRATCH" \
+        --triple "$ARCH-apple-macosx$MIN_MACOS"
+    BIN_DIR="$(swift build -c "$CONFIG" --package-path "$ROOT" --scratch-path "$SCRATCH" \
+        --triple "$ARCH-apple-macosx$MIN_MACOS" --show-bin-path)"
+    mkdir -p "$BUILD/slices"
+    cp "$BIN_DIR/NotchDeck" "$BUILD/slices/NotchDeck-$ARCH"
+    SLICES+=("$BUILD/slices/NotchDeck-$ARCH")
+done
 
 echo "==> Assembling $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/NotchDeck" "$APP/Contents/MacOS/NotchDeck"
+lipo -create "${SLICES[@]}" -output "$APP/Contents/MacOS/NotchDeck"
+echo "    architectures: $(lipo -archs "$APP/Contents/MacOS/NotchDeck")"
 cp "$ROOT/Sources/NotchDeck/Resources/Info.plist" "$APP/Contents/Info.plist"
 
 ICON="$ROOT/Sources/NotchDeck/Resources/AppIcon.icns"

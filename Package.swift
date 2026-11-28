@@ -20,7 +20,14 @@ let package = Package(
                 .linkedFramework("QuickLookThumbnailing"),
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("UserNotifications"),
+                .linkedFramework("Carbon"),
             ]
-        )
+        ),
+        .testTarget(
+            name: "NotchDeckTests",
+            dependencies: ["NotchDeck"],
+            path: "Tests/NotchDeckTests",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
     ]
 )

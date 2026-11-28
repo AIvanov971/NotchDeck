@@ -120,6 +120,13 @@ struct CollapsedView: View {
             Image(systemName: hudSymbol)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 20)
+        case .recording:
+            HStack(spacing: 4) {
+                Circle().fill(Color.red).frame(width: 8, height: 8)
+                Text("REC").foregroundStyle(.red)
+            }
+        case .macroPlaying:
+            Image(systemName: "bolt.fill").foregroundStyle(.yellow)
         }
     }
 
@@ -141,6 +148,22 @@ struct CollapsedView: View {
         case .hud:
             LevelBar(level: hudLevel)
                 .frame(width: 56, height: 5)
+        case .recording:
+            if case .recording(let started) = vm.macros.state {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let s = max(0, Int(context.date.timeIntervalSince(started)))
+                    Text(String(format: "%d:%02d", s / 60, s % 60))
+                        .monospacedDigit()
+                        .foregroundStyle(.red)
+                }
+            }
+        case .macroPlaying:
+            if case let .playing(_, done, total, _) = vm.macros.state {
+                Text("\(done)/\(total)")
+                    .monospacedDigit()
+                    .foregroundStyle(.yellow)
+                    .minimumScaleFactor(0.6)
+            }
         }
     }
 
@@ -233,6 +256,8 @@ struct ExpandedView: View {
             ShelfWidget(shelf: vm.shelf, isTargeted: vm.isDropTargeted)
         case .clipboard:
             ClipboardWidget(clipboard: vm.clipboard)
+        case .macros:
+            MacrosWidget(service: vm.macros)
         case .timer:
             TimerWidget(timer: vm.timer)
         }

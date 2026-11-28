@@ -39,6 +39,20 @@ enum PreviewRenderer {
                 vm.timer.start(seconds: 25 * 60)
                 vm.tab = .timer
             }),
+            ("expanded-macros", { vm in
+                vm.timer.cancel()
+                vm.tab = .macros
+            }),
+            ("expanded-macros-recording", { vm in
+                vm.macros.loadPreview(macros: vm.macros.macros, state: .recording(started: Date().addingTimeInterval(-14)))
+            }),
+            ("collapsed-recording", { vm in
+                vm.isExpanded = false
+            }),
+            ("collapsed-macro-playing", { vm in
+                vm.macros.loadPreview(macros: vm.macros.macros,
+                                      state: .playing(name: "Daily standup note", done: 3, total: 4, loop: 1))
+            }),
         ]
 
         for (name, configure) in states {
@@ -108,6 +122,24 @@ enum PreviewRenderer {
             .init(id: "3", title: "Gym", start: at(8, 0, dayOffset: 1), end: at(9, 0, dayOffset: 1),
                   isAllDay: false, color: .blue),
         ]
+
+        var standup = Macro()
+        standup.name = "Daily standup note"
+        standup.hotkey = "Ctrl+Alt+1"
+        standup.steps = [
+            MacroStep(delayMs: 0, .launch(target: "TextEdit", arguments: nil)),
+            MacroStep(delayMs: 800, .wait),
+            MacroStep(delayMs: 0, .text("Yesterday:\n- \nToday:\n- \n")),
+            MacroStep(delayMs: 200, .hotkey("Cmd+S")),
+        ]
+        var rename = Macro()
+        rename.name = "Rename screenshots"
+        rename.steps = (0..<42).map { MacroStep(delayMs: 120, .key(keyCode: 0, vk: 0x41, scan: 0, extended: false, down: $0 % 2 == 0)) }
+        var form = Macro()
+        form.name = "Fill in timesheet"
+        form.hotkey = "Ctrl+Alt+T"
+        form.steps = (0..<118).map { _ in MacroStep(delayMs: 90, .move(x: 400, y: 300)) }
+        vm.macros.loadPreview(macros: [form, rename, standup], state: .idle)
 
         vm.clipboard.items = [
             .init(content: .text("https://github.com/notchdeck/NotchDeck"), date: now.addingTimeInterval(-40), sourceApp: "Safari"),

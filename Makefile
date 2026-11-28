@@ -1,9 +1,12 @@
 APP := build/NotchDeck.app
 
-.PHONY: build app run previews clean
+.PHONY: build test app run previews clean
 
 build:
 	swift build
+
+test:
+	swift test
 
 app:
 	Scripts/bundle.sh

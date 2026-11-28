@@ -31,5 +31,5 @@ You only need the Xcode Command Line Tools. If you prefer Xcode, open `Package.s
 ## Pull requests
 
 - Keep each PR to one feature or fix, and add a screenshot for UI changes.
-- Make sure `swift build` passes with no new warnings.
+- Make sure `swift build` passes with no new warnings, and `swift test` passes.
 - Say which MacBook model and macOS version you tested on.

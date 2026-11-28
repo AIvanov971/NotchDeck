@@ -12,7 +12,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - name: Build app bundle
+      - name: Run tests
+        run: swift test
+      - name: Build universal app bundle (Apple silicon + Intel)
         run: Scripts/bundle.sh
       - name: Zip app
         run: cd build && ditto -c -k --keepParent NotchDeck.app NotchDeck.zip
@@ -20,6 +22,27 @@ jobs:
         with:
           name: NotchDeck
           path: build/NotchDeck.zip
+
+  mac-intel:
+    name: Intel Mac smoke test
+    needs: build
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: NotchDeck
+      - name: Launch the app on an Intel Mac
+        run: |
+          test "$(uname -m)" = x86_64
+          ditto -x -k NotchDeck.zip .
+          lipo -archs NotchDeck.app/Contents/MacOS/NotchDeck
+          NotchDeck.app/Contents/MacOS/NotchDeck --render-previews previews
+          ls -l previews
+          test "$(ls previews/*.png | wc -l)" -ge 12
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NotchDeck-Intel-previews
+          path: previews
 
   windows:
     runs-on: windows-latest

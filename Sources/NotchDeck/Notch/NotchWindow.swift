@@ -93,6 +93,11 @@ final class NotchWindowController {
         vm.onRequestExpand = { [weak self] in self?.setExpanded(true) }
         vm.onRequestCollapse = { [weak self] in self?.setExpanded(false) }
         vm.onScreenChoiceChanged = { [weak self] in self?.layout() }
+        vm.macros.isPointOverIsland = { [weak self] cgPoint in
+            guard let self, self.vm.isExpanded, let primary = NSScreen.screens.first else { return false }
+            let cocoa = NSPoint(x: cgPoint.x, y: primary.frame.maxY - cgPoint.y)
+            return self.expandedRect.contains(cocoa)
+        }
     }
 
     /// (Re)computes the notch position and places the panel.

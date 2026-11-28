@@ -28,6 +28,13 @@ final class AppSettings {
     var replaceSystemHUD: Bool { didSet { defaults.set(replaceSystemHUD, forKey: "settings.widget.hud") } }
     var liveActivities: Bool { didSet { defaults.set(liveActivities, forKey: "settings.liveActivities") } }
 
+    var showMacros: Bool { didSet { defaults.set(showMacros, forKey: "settings.widget.macros") } }
+    /// Starts and stops recording (same default as the Windows version: Ctrl+Alt = ⌃⌥).
+    var macroRecordHotkey: String { didSet { defaults.set(macroRecordHotkey, forKey: "settings.macros.recordHotkey") } }
+    /// Replays the last macro; pressing it during playback stops it.
+    var macroPlayLastHotkey: String { didSet { defaults.set(macroPlayLastHotkey, forKey: "settings.macros.playLastHotkey") } }
+    var recordMouseMoves: Bool { didSet { defaults.set(recordMouseMoves, forKey: "settings.macros.recordMouseMoves") } }
+
     /// Mirrors SMAppService state; refreshed after each change.
     private(set) var launchAtLogin: Bool = SMAppService.mainApp.status == .enabled
 
@@ -53,6 +60,10 @@ final class AppSettings {
             "settings.widget.battery": true,
             "settings.widget.hud": true,
             "settings.liveActivities": true,
+            "settings.widget.macros": true,
+            "settings.macros.recordHotkey": "Ctrl+Alt+R",
+            "settings.macros.playLastHotkey": "Ctrl+Alt+P",
+            "settings.macros.recordMouseMoves": true,
         ])
         hoverDelay = defaults.double(forKey: "settings.hoverDelay")
         collapseDelay = defaults.double(forKey: "settings.collapseDelay")
@@ -65,5 +76,9 @@ final class AppSettings {
         showBattery = defaults.bool(forKey: "settings.widget.battery")
         replaceSystemHUD = defaults.bool(forKey: "settings.widget.hud")
         liveActivities = defaults.bool(forKey: "settings.liveActivities")
+        showMacros = defaults.bool(forKey: "settings.widget.macros")
+        macroRecordHotkey = defaults.string(forKey: "settings.macros.recordHotkey") ?? "Ctrl+Alt+R"
+        macroPlayLastHotkey = defaults.string(forKey: "settings.macros.playLastHotkey") ?? "Ctrl+Alt+P"
+        recordMouseMoves = defaults.bool(forKey: "settings.macros.recordMouseMoves")
     }
 }

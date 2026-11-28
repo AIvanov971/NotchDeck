@@ -18,6 +18,14 @@ private struct MenuContent: View {
     var body: some View {
         Button("Settings…") { delegate.showSettings() }
             .keyboardShortcut(",")
+        if delegate.vm.settings.showMacros {
+            Divider()
+            Button(delegate.vm.macros.isRecording ? "Stop Recording Macro" : "Record Macro") {
+                delegate.vm.macros.toggleRecording()
+            }
+            Button("Macro Studio…") { delegate.showMacroStudio(selecting: nil) }
+        }
+        Divider()
         Button(delegate.vm.isPaused ? "Resume NotchDeck" : "Pause NotchDeck") {
             delegate.vm.isPaused.toggle()
             if delegate.vm.isPaused { delegate.vm.onRequestCollapse?() }
@@ -35,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowController: NotchWindowController?
     private var mediaKeys: MediaKeyController?
     private var settingsWindow: NSWindow?
+    private var studioWindow: NSWindow?
 
     override init() {
         super.init()
@@ -65,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         vm.nowPlaying.stop()
+        vm.macros.shutdown()
         mediaKeys?.stop()
     }
 
@@ -72,6 +82,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func setHUDEnabled(_ enabled: Bool) {
         vm.settings.replaceSystemHUD = enabled
         if enabled { mediaKeys?.start(promptForPermission: true) } else { mediaKeys?.stop() }
+    }
+
+    /// Opens Macro Studio, optionally with one macro selected.
+    func showMacroStudio(selecting id: String?) {
+        vm.onRequestCollapse?()
+        if studioWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 860, height: 600),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                                  backing: .buffered, defer: false)
+            window.title = "Macro Studio"
+            window.isReleasedWhenClosed = false
+            window.setFrameAutosaveName("NotchDeckMacroStudio")
+            studioWindow = window
+        }
+        // A fresh view each time so the requested macro is selected.
+        studioWindow?.contentViewController = NSHostingController(
+            rootView: MacroStudioView(service: vm.macros, initialSelection: id))
+        if studioWindow?.isVisible == false { studioWindow?.center() }
+        NSApp.activate(ignoringOtherApps: true)
+        studioWindow?.makeKeyAndOrderFront(nil)
     }
 
     func showSettings() {

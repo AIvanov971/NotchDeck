@@ -5,13 +5,14 @@ import Observation
 @Observable
 final class NotchViewModel {
     enum Tab: String, CaseIterable, Identifiable {
-        case home, shelf, clipboard, timer
+        case home, shelf, clipboard, macros, timer
         var id: String { rawValue }
         var symbol: String {
             switch self {
             case .home: "house.fill"
             case .shelf: "tray.full.fill"
             case .clipboard: "doc.on.clipboard.fill"
+            case .macros: "bolt.fill"
             case .timer: "timer"
             }
         }
@@ -27,7 +28,7 @@ final class NotchViewModel {
 
     /// What decorates the collapsed island beside the notch.
     enum Accessory: Equatable {
-        case none, music, timer, charging, hud
+        case none, music, timer, charging, hud, recording, macroPlaying
 
         var sideWidth: CGFloat {
             switch self {
@@ -36,6 +37,8 @@ final class NotchViewModel {
             case .timer: 64
             case .charging: 60
             case .hud: 96
+            case .recording: 70
+            case .macroPlaying: 70
             }
         }
     }
@@ -61,6 +64,7 @@ final class NotchViewModel {
     let clipboard = ClipboardMonitor()
     let shelf = ShelfModel()
     let nowPlaying = NowPlayingModel()
+    let macros = MacroService()
 
     // MARK: Hooks set by the window controller
     @ObservationIgnored var onRequestExpand: (() -> Void)?
@@ -78,6 +82,7 @@ final class NotchViewModel {
         if settings.showBattery { battery.start() }
         if settings.showClipboard { clipboard.start() }
         if settings.showNowPlaying { nowPlaying.start() }
+        if settings.showMacros { macros.start() }
         calendar.refreshAuthorization()
     }
 
@@ -86,6 +91,9 @@ final class NotchViewModel {
             if case .charging = transient { return .charging }
             return .hud
         }
+        // A recording is always shown, so it is never forgotten in the background.
+        if macros.isRecording { return .recording }
+        if macros.isPlaying { return .macroPlaying }
         guard settings.liveActivities else { return .none }
         if settings.showTimer && timer.isRunning { return .timer }
         if settings.showNowPlaying && nowPlaying.info.isPlaying { return .music }
@@ -103,6 +111,7 @@ final class NotchViewModel {
             case .home: true
             case .shelf: settings.showShelf
             case .clipboard: settings.showClipboard
+            case .macros: settings.showMacros
             case .timer: settings.showTimer
             }
         }

@@ -72,6 +72,21 @@ private struct WidgetSettings: View {
                     .onChange(of: settings.showClipboard) { _, on in on ? vm.clipboard.start() : vm.clipboard.stop() }
                 Toggle("Timer", isOn: $settings.showTimer)
             }
+            Section("Macros") {
+                Toggle("Macro recorder", isOn: $settings.showMacros)
+                    .onChange(of: settings.showMacros) { _, on in on ? vm.macros.start() : vm.macros.shutdown() }
+                HotkeySettingRow(title: "Record / stop", text: $settings.macroRecordHotkey) {
+                    vm.macros.registerHotkeys()
+                }
+                HotkeySettingRow(title: "Play last macro", text: $settings.macroPlayLastHotkey) {
+                    vm.macros.registerHotkeys()
+                }
+                Toggle("Record mouse movement (not just clicks)", isOn: $settings.recordMouseMoves)
+                ForEach(vm.macros.hotkeyProblems, id: \.self) { problem in
+                    Text(problem).font(.caption).foregroundStyle(.red)
+                }
+                Button("Open Macro Studio…") { AppDelegate.shared?.showMacroStudio(selecting: nil) }
+            }
             Section("System") {
                 Toggle("Battery indicator & charging animation", isOn: $settings.showBattery)
                     .onChange(of: settings.showBattery) { _, on in if on { vm.battery.start() } }
@@ -84,6 +99,51 @@ private struct WidgetSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// A shortcut text field that only saves valid shortcuts.
+private struct HotkeySettingRow: View {
+    let title: String
+    @Binding var text: String
+    let onChange: () -> Void
+    @ViewState private var draft = ""
+    @ViewState private var message: String?
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack {
+                TextField(title, text: $draft, prompt: Text("e.g. Ctrl+Alt+R"))
+                    .labelsHidden()
+                    .frame(width: 150)
+                    .onSubmit(apply)
+                Button("Set", action: apply)
+                if let message {
+                    Text(message).font(.caption).foregroundStyle(.red)
+                } else if let hotkey = Hotkey.parse(text) {
+                    Text(hotkey.symbols).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .onAppear { draft = text }
+    }
+
+    private func apply() {
+        let value = draft.trimmingCharacters(in: .whitespaces)
+        if value.isEmpty {
+            text = ""
+            message = nil
+            onChange()
+            return
+        }
+        guard let hotkey = Hotkey.parse(value), hotkey.hasModifiers else {
+            message = "Use a modifier, e.g. Ctrl+Alt+R"
+            return
+        }
+        message = nil
+        draft = hotkey.canonical
+        text = hotkey.canonical
+        onChange()
     }
 }
 
@@ -103,7 +163,7 @@ private struct PermissionsSettings: View {
                     }
                 }
                 PermissionRow(title: "Accessibility",
-                              detail: "Reads volume and brightness keys for the notch HUD.",
+                              detail: "Volume/brightness HUD, and recording and playing macros.",
                               granted: AXIsProcessTrusted()) {
                     AppDelegate.shared?.setHUDEnabled(true)
                     open("Privacy_Accessibility")
