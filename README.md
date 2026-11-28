@@ -35,7 +35,7 @@ Macs without a notch, and external displays, get a small "virtual notch" at the 
 ## Build and run
 
 ```bash
-git clone --recursive https://github.com/<you>/NotchDeck.git
+git clone --recursive https://github.com/AIvanov971/NotchDeck.git
 cd NotchDeck
 brew install cmake        # builds the Now Playing helper
 make run                  # builds build/NotchDeck.app and opens it

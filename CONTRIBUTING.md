@@ -5,7 +5,7 @@ Thanks for helping! Bug reports, widget ideas and pull requests are all welcome.
 ## Getting set up
 
 ```bash
-git clone --recursive https://github.com/<you>/NotchDeck.git
+git clone --recursive https://github.com/AIvanov971/NotchDeck.git
 cd NotchDeck
 brew install cmake
 make run
