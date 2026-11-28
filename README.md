@@ -27,6 +27,10 @@ NotchDeck is a free, open-source app that turns the notch on your MacBook into a
 
 Macs without a notch, and external displays, get a small "virtual notch" at the top centre of the screen.
 
+### Also on Windows
+
+**NotchDeck for Windows** brings the same idea to PCs: a black island at the top centre of the screen that opens when you rest the pointer there, with Now Playing, Calendar, File shelf, Clipboard history, Timer and Battery. It also adds a **macro recorder** (record keyboard and mouse, replay with a shortcut, edit steps in Macro Studio), built so AI-driven workflows can be added later. See [windows/README.md](windows/README.md).
+
 ## Requirements
 
 - macOS 14 Sonoma or later. Apple silicon or Intel.

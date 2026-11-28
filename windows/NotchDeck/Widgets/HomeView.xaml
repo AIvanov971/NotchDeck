@@ -1,0 +1,106 @@
+<UserControl x:Class="NotchDeck.Widgets.HomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Now Playing -->
+        <Border Style="{StaticResource Card}"
+                Visibility="{Binding Settings.ShowNowPlaying, Converter={StaticResource BoolToVis}}">
+            <Grid>
+                <Grid Visibility="{Binding NowPlaying.HasSession, Converter={StaticResource BoolToVis}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="92" Height="92" CornerRadius="10" Background="{StaticResource CardHoverBrush}" VerticalAlignment="Top">
+                        <Grid>
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE8D6;" FontSize="28" Foreground="{StaticResource SecondaryText}" />
+                            <Border CornerRadius="10">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding NowPlaying.Artwork}" Stretch="UniformToFill" />
+                                </Border.Background>
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <Grid Grid.Column="1" Margin="12,0,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource Text}" FontWeight="SemiBold" Text="{Binding NowPlaying.Title}" />
+                        <TextBlock Grid.Row="1" Style="{StaticResource SubText}" Text="{Binding NowPlaying.Artist}" />
+                        <ProgressBar Grid.Row="3" Style="{StaticResource ThinProgress}" Value="{Binding NowPlaying.Progress, Mode=OneWay}" Margin="0,0,0,2" />
+                        <Grid Grid.Row="4">
+                            <TextBlock Style="{StaticResource SubText}" FontSize="10" Text="{Binding NowPlaying.PositionText}" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                            <TextBlock Style="{StaticResource SubText}" FontSize="10" Text="{Binding NowPlaying.DurationText}" HorizontalAlignment="Right" VerticalAlignment="Top" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
+                                <Button Style="{StaticResource IconButton}" Content="&#xE892;" ToolTip="Previous" Command="{Binding NowPlaying.PreviousCommand}" />
+                                <Button Style="{StaticResource IconButton}" FontSize="18" Width="36" Height="36" ToolTip="Play/Pause" Command="{Binding NowPlaying.PlayPauseCommand}">
+                                    <Grid>
+                                        <TextBlock Style="{StaticResource Glyph}" FontSize="18" Text="&#xE769;" Visibility="{Binding NowPlaying.IsPlaying, Converter={StaticResource BoolToVis}}" />
+                                        <TextBlock Style="{StaticResource Glyph}" FontSize="18" Text="&#xE768;" Visibility="{Binding NowPlaying.IsPlaying, Converter={StaticResource InverseBoolToVis}}" />
+                                    </Grid>
+                                </Button>
+                                <Button Style="{StaticResource IconButton}" Content="&#xE893;" ToolTip="Next" Command="{Binding NowPlaying.NextCommand}" />
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Grid>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                            Visibility="{Binding NowPlaying.HasSession, Converter={StaticResource InverseBoolToVis}}">
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE8D6;" FontSize="26" Foreground="{StaticResource SecondaryText}" />
+                    <TextBlock Style="{StaticResource SubText}" Margin="0,8,0,0" Text="Nothing playing" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Calendar -->
+        <Border Grid.Column="2" Style="{StaticResource Card}"
+                Visibility="{Binding Settings.ShowCalendar, Converter={StaticResource BoolToVis}}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE787;" Foreground="{StaticResource RecordBrush}" Margin="0,0,8,0" />
+                    <TextBlock Style="{StaticResource Text}" FontWeight="SemiBold" Text="{Binding Calendar.TodayText}" />
+                </StackPanel>
+                <Grid>
+                    <TextBlock Style="{StaticResource SubText}" TextWrapping="Wrap" Text="{Binding Calendar.Status}"
+                               Visibility="{Binding Calendar.Status, Converter={StaticResource NonZeroVis}}" VerticalAlignment="Center" />
+                    <ScrollViewer Style="{StaticResource QuietScroll}">
+                        <ItemsControl ItemsSource="{Binding Calendar.Events}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,3">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="3" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border x:Name="Bar" CornerRadius="1.5" Background="{StaticResource AccentBrush}" />
+                                        <StackPanel Grid.Column="1" Margin="8,0,8,0">
+                                            <TextBlock Style="{StaticResource Text}" Text="{Binding Title}" />
+                                            <TextBlock Style="{StaticResource SubText}" FontSize="11" Text="{Binding TimeText}" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Style="{StaticResource SubText}" FontSize="11" Text="{Binding DayLabel}" VerticalAlignment="Top" />
+                                    </Grid>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsNow}" Value="True">
+                                            <Setter TargetName="Bar" Property="Background" Value="{StaticResource GoodBrush}" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

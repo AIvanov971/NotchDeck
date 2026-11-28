@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <!-- Only used for the tray icon (NotifyIcon). -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <!-- Lets the project compile on macOS/Linux too (it only runs on Windows). -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WFO0003 is a WinForms-only analyzer; for this WPF app the manifest is the right place for DPI awareness. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <AssemblyName>NotchDeck</AssemblyName>
+    <RootNamespace>NotchDeck</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>NotchDeck for Windows</Product>
+    <Description>A hover-to-open island at the top of the screen, with media, calendar, clipboard, shelf, timer and a macro recorder.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Ical.Net" Version="4.3.1" />
+  </ItemGroup>
+
+</Project>

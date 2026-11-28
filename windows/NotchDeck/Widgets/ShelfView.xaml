@@ -1,0 +1,59 @@
+<UserControl x:Class="NotchDeck.Widgets.ShelfView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Style="{StaticResource Card}">
+        <Grid>
+            <!-- Empty state / drop target hint -->
+            <Border CornerRadius="10" BorderThickness="1.5" BorderBrush="{StaticResource TrackBrush}"
+                    Visibility="{Binding Shelf.Items.Count, Converter={StaticResource ZeroVis}}">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;" FontSize="26" Foreground="{StaticResource SecondaryText}" />
+                    <TextBlock Style="{StaticResource SubText}" Margin="0,8,0,0" HorizontalAlignment="Center"
+                               Text="Drag files to the top of the screen to park them here" />
+                </StackPanel>
+            </Border>
+
+            <DockPanel Visibility="{Binding Shelf.Items.Count, Converter={StaticResource NonZeroVis}}">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource PillButton}" Padding="10,3" Content="Clear" Command="{Binding Shelf.ClearCommand}" />
+                    <TextBlock Style="{StaticResource SubText}" VerticalAlignment="Center" Text="Drag an item out to move or copy it. Double-click to show it in Explorer." />
+                </DockPanel>
+                <ScrollViewer Style="{StaticResource QuietScroll}">
+                    <ItemsControl ItemsSource="{Binding Shelf.Items}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="Tile" Width="86" Height="86" Margin="0,0,6,6" CornerRadius="10" Background="Transparent"
+                                        ToolTip="{Binding Path}" Cursor="Hand"
+                                        PreviewMouseLeftButtonDown="Item_MouseDown" MouseMove="Item_MouseMove">
+                                    <Grid>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <Image Source="{Binding Icon}" Width="36" Height="36" />
+                                            <TextBlock Style="{StaticResource Text}" FontSize="11" Margin="4,6,4,0"
+                                                       HorizontalAlignment="Center" Text="{Binding Name}" />
+                                        </StackPanel>
+                                        <Button x:Name="Remove" Style="{StaticResource IconButton}" Width="20" Height="20" FontSize="9"
+                                                HorizontalAlignment="Right" VerticalAlignment="Top" Content="&#xE711;" ToolTip="Remove"
+                                                Visibility="Hidden"
+                                                Command="{Binding DataContext.Shelf.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                    </Grid>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <Trigger SourceName="Tile" Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Tile" Property="Background" Value="{StaticResource HoverBrush}" />
+                                        <Setter TargetName="Remove" Property="Visibility" Value="Visible" />
+                                    </Trigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+    </Border>
+</UserControl>
