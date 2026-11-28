@@ -173,6 +173,11 @@ private struct PermissionsSettings: View {
                               granted: nil) {
                     open("Privacy_Automation")
                 }
+                if !AXIsProcessTrusted() {
+                    Text("Is NotchDeck already switched on in Privacy & Security but still asking? That permission is for an older version. Select NotchDeck in the list, remove it with −, then click Grant… again.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Section("Now Playing source") {
                     Text(vm.nowPlaying.backendName).foregroundStyle(.secondary)
                 }

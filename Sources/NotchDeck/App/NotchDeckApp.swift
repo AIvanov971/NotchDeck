@@ -54,6 +54,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
 
         let args = CommandLine.arguments
+        if let flag = args.firstIndex(of: "--diagnose-permissions") {
+            // Troubleshooting: writes what macOS reports for this exact copy, then quits.
+            // Launch with `open -n NotchDeck.app --args --diagnose-permissions <file>` so the
+            // app (not the terminal) is the one macOS checks.
+            let path = args.indices.contains(flag + 1) ? args[flag + 1] : "notchdeck-permissions.txt"
+            let report = PermissionDiagnostics.report()
+            try? report.write(toFile: path, atomically: true, encoding: .utf8)
+            NSApp.terminate(nil)
+            return
+        }
         if let flag = args.firstIndex(of: "--render-previews") {
             let path = args.indices.contains(flag + 1) ? args[flag + 1] : "previews"
             PreviewRenderer.run(outputDirectory: URL(fileURLWithPath: path))

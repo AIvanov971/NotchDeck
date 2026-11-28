@@ -66,7 +66,7 @@ The trip to the Stop button and the stop shortcut aren't recorded. Every key or 
 
 ## Install
 
-1. Download **NotchDeck-v0.2.0.zip** from the [Releases page](https://github.com/AIvanov971/NotchDeck/releases) and unzip it.
+1. Download the newest **NotchDeck-v….zip** from the [Releases page](https://github.com/AIvanov971/NotchDeck/releases/latest) and unzip it.
 2. Move **NotchDeck.app** to your Applications folder.
 3. This build isn't notarized by Apple, so macOS will block it the first time you open it. Open it once, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
@@ -100,7 +100,17 @@ NotchDeck only asks for a permission when you use the feature that needs it:
 
 Settings → Permissions shows what's granted and has buttons that open the right System Settings page.
 
-> **Tip:** Builds are signed ad hoc by default. Because the signature changes on every rebuild, macOS may ask for Accessibility again after you rebuild. To avoid that, create a self-signed "Code Signing" certificate in Keychain Access and build with `SIGN_IDENTITY="Your Cert Name" make app`.
+**NotchDeck keeps asking for Accessibility even though it's switched on?** That switch is for an older version. Every new version (and every rebuild) has a new signature, so macOS no longer recognises the old permission. In System Settings → Privacy & Security → Accessibility (called *Device Control and Data Access* on macOS 27), select NotchDeck, remove it with **−**, then quit and reopen NotchDeck and allow it again. Releases from v0.2.1 on all carry the same signature, so this is needed only once when coming from v0.2.0 or earlier.
+
+To see what macOS reports for a particular copy of the app, run it with `--diagnose-permissions`:
+
+```bash
+open -n /Applications/NotchDeck.app --args --diagnose-permissions ~/Desktop/notchdeck-permissions.txt
+```
+
+The file lists the app's signature and whether Accessibility is granted (`accessibilityTrusted=true`).
+
+> **Building it yourself? Run `Scripts/setup-signing.sh` once.** Without it, builds are signed ad hoc: macOS then identifies the app only by the exact bytes of each build, so after every rebuild it forgets Accessibility and the other permissions. The script creates a local "NotchDeck Local Signing" certificate in its own keychain (it doesn't touch your login keychain or trust settings), and `make app` / `make run` pick it up automatically. Grant the permissions once more after setting it up; after that they survive rebuilds. `Scripts/setup-signing.sh --remove` undoes it. You can also sign with any identity of your own: `SIGN_IDENTITY="Your Cert Name" make app`.
 
 ## How it works
 

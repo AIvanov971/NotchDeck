@@ -294,7 +294,9 @@ final class MacroService {
         if AXIsProcessTrusted() { return true }
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(options)
-        lastError = "Allow NotchDeck in System Settings → Privacy & Security → Accessibility, then try again."
+        // A switch that is already on usually belongs to an older build: each new version
+        // has a new signature, and macOS no longer matches it to the old permission.
+        lastError = "Turn NotchDeck on in Privacy & Security. Already on? Select it, click −, then try again."
         return false
     }
 

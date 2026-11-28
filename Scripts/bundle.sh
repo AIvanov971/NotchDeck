@@ -14,13 +14,29 @@
 # iCloud Drive (e.g. Documents) keep re-adding Finder metadata to .app bundles,
 # which codesign rejects, so signing inside the project folder can fail at random.
 #
-# Ad-hoc signing (the default) works, but macOS may forget granted permissions
+# Ad-hoc signing (the default) works, but macOS forgets granted permissions
 # (Accessibility, Calendar) after each rebuild because the signature changes.
-# A self-signed "Code Signing" certificate from Keychain Access avoids that.
+# Run Scripts/setup-signing.sh once to create a local certificate; this script
+# then picks it up automatically and every build keeps the same signature.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CONFIG="${CONFIG:-release}"
+SIGN_KEYCHAIN=""
+SIGNING_ENV="$HOME/Library/Application Support/NotchDeck-dev/signing.env"
+if [[ -z "${SIGN_IDENTITY:-}" && -f "$SIGNING_ENV" ]]; then
+    # Written by Scripts/setup-signing.sh (read as data, not executed).
+    while IFS='=' read -r key value; do
+        case "$key" in
+            NOTCHDECK_SIGN_IDENTITY) SIGN_IDENTITY="$value" ;;
+            NOTCHDECK_SIGN_KEYCHAIN) SIGN_KEYCHAIN="$value" ;;
+        esac
+    done < "$SIGNING_ENV"
+    if [[ -n "$SIGN_KEYCHAIN" && ! -f "$SIGN_KEYCHAIN" ]]; then
+        echo "!! $SIGN_KEYCHAIN is missing: signing ad hoc (run Scripts/setup-signing.sh again)"
+        SIGN_IDENTITY="" SIGN_KEYCHAIN=""
+    fi
+fi
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 ARCHS="${ARCHS:-arm64 x86_64}"
 MIN_MACOS="14.0"
@@ -83,15 +99,22 @@ else
     echo "!! Vendor/mediaremote-adapter missing (run: git submodule update --init)"
 fi
 
-echo "==> Signing (identity: $SIGN_IDENTITY)"
+CODESIGN=(codesign --force --sign "$SIGN_IDENTITY")
+if [[ -n "$SIGN_KEYCHAIN" ]]; then
+    security unlock-keychain -p "" "$SIGN_KEYCHAIN"
+    CODESIGN+=(--keychain "$SIGN_KEYCHAIN")
+    echo "==> Signing with the local NotchDeck certificate"
+else
+    echo "==> Signing (identity: $SIGN_IDENTITY)"
+fi
 # codesign rejects Finder info / resource forks; strip extended attributes first.
 xattr -cr "$APP"
 if [[ -d "$APP/Contents/Resources/MediaRemoteAdapter" ]]; then
     find "$APP/Contents/Resources/MediaRemoteAdapter" -maxdepth 1 \
         \( -name "*.framework" -o -name "MediaRemoteAdapterTestClient" \) \
-        -exec codesign --force --sign "$SIGN_IDENTITY" {} \;
+        -exec "${CODESIGN[@]}" {} \;
 fi
-codesign --force --sign "$SIGN_IDENTITY" "$APP"
+"${CODESIGN[@]}" "$APP"
 codesign --verify --strict "$APP"
 
 echo "==> Packaging"

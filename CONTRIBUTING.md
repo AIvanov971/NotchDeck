@@ -8,6 +8,7 @@ Thanks for helping! Bug reports, widget ideas and pull requests are all welcome.
 git clone --recursive https://github.com/AIvanov971/NotchDeck.git
 cd NotchDeck
 brew install cmake
+Scripts/setup-signing.sh   # once: keeps macOS permissions across rebuilds
 make run
 ```
 
