@@ -43,7 +43,7 @@
 	<key>SUFeedURL</key>
 	<string>https://aivanov971.github.io/NotchDeck/appcast.xml</string>
 	<key>SUPublicEDKey</key>
-	<string>GwOXELBLDuy6sY1UBdnu5GeZztDlfWzj9h7hhLYBVbA=</string>
+	<string>6qeOAKZiWoFAtdfy5VXkU7vUml5+PFj0WAPtAGicTEs=</string>
 	<key>SURequireSignedFeed</key>
 	<true/>
 	<key>SUVerifyUpdateBeforeExtraction</key>
