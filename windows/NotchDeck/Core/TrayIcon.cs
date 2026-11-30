@@ -11,8 +11,10 @@ public sealed class TrayIcon : IDisposable
     private readonly NotifyIcon _icon;
     private readonly ToolStripMenuItem _recordItem;
     private readonly ToolStripMenuItem _pauseItem;
+    private readonly ToolStripMenuItem _updateItem;
 
-    public TrayIcon(Action openStudio, Action openSettings, Action toggleRecording, Action<bool> setPaused, Action quit)
+    public TrayIcon(Action openStudio, Action openSettings, Action toggleRecording, Action<bool> setPaused,
+                    Action checkForUpdates, Action quit)
     {
         var menu = new ContextMenuStrip();
         menu.Items.Add("Macro Studio", null, (_, _) => openStudio());
@@ -23,6 +25,8 @@ public sealed class TrayIcon : IDisposable
         _pauseItem.CheckedChanged += (_, _) => setPaused(_pauseItem.Checked);
         menu.Items.Add(_pauseItem);
         menu.Items.Add("Settings…", null, (_, _) => openSettings());
+        _updateItem = new ToolStripMenuItem("Check for updates…", null, (_, _) => checkForUpdates());
+        menu.Items.Add(_updateItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit NotchDeck", null, (_, _) => quit());
 
@@ -38,6 +42,13 @@ public sealed class TrayIcon : IDisposable
 
     public void SetRecording(bool recording, string hotkey) =>
         _recordItem.Text = recording ? $"Stop recording ({hotkey})" : $"Start recording ({hotkey})";
+
+    /// <summary>Shows "Restart to update (X)" while a downloaded update waits.</summary>
+    public void SetUpdateReady(string? version)
+    {
+        _updateItem.Text = version is null ? "Check for updates…" : $"Restart to update ({version})";
+        _updateItem.Font = version is null ? null : new Font(_updateItem.Font, FontStyle.Bold);
+    }
 
     public void Notify(string title, string text) =>
         _icon.ShowBalloonTip(4000, title, text, ToolTipIcon.Info);

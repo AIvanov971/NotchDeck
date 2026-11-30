@@ -115,8 +115,35 @@ public sealed class AppSettings : ObservableObject
     private string _playLastHotkey = "Ctrl+Alt+P";
     public string PlayLastHotkey { get => _playLastHotkey; set => Set(ref _playLastHotkey, value ?? ""); }
 
+    // Updates (see UpdateService). Same names as the macOS settings.updates.* keys.
+    public const string StableChannel = "stable";
+    public const string BetaChannel = "beta";
+
+    private bool _autoCheckUpdates = true;
+    public bool AutoCheckUpdates { get => _autoCheckUpdates; set => Set(ref _autoCheckUpdates, value); }
+
+    private string _updateChannel = StableChannel;
+    public string UpdateChannel
+    {
+        get => _updateChannel;
+        set
+        {
+            if (value != BetaChannel) value = StableChannel;
+            Set(ref _updateChannel, value);
+            OnPropertyChanged(nameof(IncludeBetaUpdates));
+        }
+    }
+
+    [JsonIgnore]
+    public bool IncludeBetaUpdates
+    {
+        get => UpdateChannel == BetaChannel;
+        set => UpdateChannel = value ? BetaChannel : StableChannel;
+    }
+
     // Launch at login lives in the registry, not in the JSON file.
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string RunValue = "NotchDeck";
 
     [JsonIgnore]
     public bool LaunchAtLogin
@@ -124,7 +151,7 @@ public sealed class AppSettings : ObservableObject
         get
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-            return key?.GetValue("NotchDeck") is string;
+            return key?.GetValue(RunValue) is string;
         }
         set
         {
@@ -133,12 +160,12 @@ public sealed class AppSettings : ObservableObject
                 using var key = Registry.CurrentUser.CreateSubKey(RunKey);
                 if (value)
                 {
-                    var exe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
-                    if (exe is not null) key.SetValue("NotchDeck", $"\"{exe}\"");
+                    var exe = LaunchExecutable();
+                    if (exe is not null) key.SetValue(RunValue, $"\"{exe}\"");
                 }
                 else
                 {
-                    key.DeleteValue("NotchDeck", throwOnMissingValue: false);
+                    key.DeleteValue(RunValue, throwOnMissingValue: false);
                 }
             }
             catch (Exception ex)
@@ -146,6 +173,58 @@ public sealed class AppSettings : ObservableObject
                 Log.Error(ex);
             }
             OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// The exe to start at sign-in. An installed copy runs from
+    /// %LocalAppData%\NotchDeck\current\NotchDeck.exe; Velopack keeps a launcher one
+    /// folder up that always starts the newest version, so that's the one to register.
+    /// </summary>
+    private static string? LaunchExecutable()
+    {
+        var exe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
+        if (exe is null) return null;
+        var folder = Path.GetDirectoryName(exe);
+        if (folder is not null && string.Equals(Path.GetFileName(folder), "current", StringComparison.OrdinalIgnoreCase))
+        {
+            var launcher = Path.Combine(Path.GetDirectoryName(folder) ?? folder, Path.GetFileName(exe));
+            if (File.Exists(launcher)) return launcher;
+        }
+        return exe;
+    }
+
+    /// <summary>
+    /// If launch at sign-in is on but points at another copy (e.g. the old portable exe
+    /// before installing with Setup), points it at this one.
+    /// </summary>
+    public void RefreshLaunchAtLoginPath()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+            if (key?.GetValue(RunValue) is not string registered) return;
+            var exe = LaunchExecutable();
+            if (exe is not null && !string.Equals(registered.Trim('"'), exe, StringComparison.OrdinalIgnoreCase))
+                LaunchAtLogin = true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+        }
+    }
+
+    /// <summary>Called by the uninstaller.</summary>
+    public static void RemoveLaunchAtLogin()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
+            key?.DeleteValue(RunValue, throwOnMissingValue: false);
+        }
+        catch
+        {
+            // Uninstalling must not fail because of this.
         }
     }
 }

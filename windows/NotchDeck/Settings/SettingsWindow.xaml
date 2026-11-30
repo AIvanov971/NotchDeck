@@ -80,6 +80,15 @@
             </TextBlock>
             <Button Content="Open macros folder" HorizontalAlignment="Left" Padding="10,4" Margin="0,4,0,0" Click="OpenMacros_Click" />
 
+            <TextBlock Style="{StaticResource Section}" Text="Updates" />
+            <CheckBox Content="Check for updates automatically (once a day)" IsChecked="{Binding AutoCheckUpdates}" />
+            <CheckBox Content="Include beta versions" IsChecked="{Binding IncludeBetaUpdates}" />
+            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                <Button x:Name="CheckUpdatesButton" Content="Check now" Padding="10,4" Margin="0,0,6,0" Click="CheckUpdates_Click" />
+                <Button x:Name="RestartToUpdateButton" Content="Restart to update" Padding="10,4" Click="RestartToUpdate_Click" />
+            </StackPanel>
+            <TextBlock x:Name="UpdateStatus" Style="{StaticResource Hint}" />
+
             <TextBlock Style="{StaticResource Section}" Text="About" />
             <TextBlock x:Name="VersionText" Style="{StaticResource Hint}" />
             <StackPanel Orientation="Horizontal">

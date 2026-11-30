@@ -20,12 +20,35 @@ public partial class SettingsWindow : Window
         InitializeComponent();
 
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        VersionText.Text = $"NotchDeck for Windows {version?.ToString(3)} · free and open source (MIT).";
+        VersionText.Text = $"NotchDeck for Windows {version?.ToString(3)} · free and open source (MIT). Updates use Velopack (MIT).";
 
         UpdateHotkeyProblems();
         _macros.PropertyChanged += OnMacrosChanged;
-        Closed += (_, _) => _macros.PropertyChanged -= OnMacrosChanged;
+        UpdateService.Current.PropertyChanged += OnUpdatesChanged;
+        Closed += (_, _) =>
+        {
+            _macros.PropertyChanged -= OnMacrosChanged;
+            UpdateService.Current.PropertyChanged -= OnUpdatesChanged;
+        };
+        ShowUpdateState();
     }
+
+    private void OnUpdatesChanged(object? sender, PropertyChangedEventArgs e) => ShowUpdateState();
+
+    private void ShowUpdateState()
+    {
+        var updates = UpdateService.Current;
+        UpdateStatus.Text = updates.Status;
+        UpdateStatus.Visibility = string.IsNullOrEmpty(updates.Status) ? Visibility.Collapsed : Visibility.Visible;
+        CheckUpdatesButton.IsEnabled = updates.IsInstalled && !updates.IsBusy;
+        RestartToUpdateButton.Visibility = updates.HasPendingUpdate ? Visibility.Visible : Visibility.Collapsed;
+        if (updates.PendingVersion is { } version) RestartToUpdateButton.Content = $"Restart to update to {version}";
+    }
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e) =>
+        await UpdateService.Current.CheckAsync(userInitiated: true);
+
+    private void RestartToUpdate_Click(object sender, RoutedEventArgs e) => UpdateService.Current.RestartToUpdate();
 
     private void OnMacrosChanged(object? sender, PropertyChangedEventArgs e)
     {
