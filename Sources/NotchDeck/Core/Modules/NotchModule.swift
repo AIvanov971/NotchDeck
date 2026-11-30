@@ -49,14 +49,9 @@ struct ModuleContext {
 
 /// A feature of the island (Now Playing, Shelf, Timer, …). The host creates a module
 /// only while it's enabled, calls `start()`/`stop()`, and asks it for views by placement.
-/// Make conforming classes `@Observable` so changes to `liveActivity` reach the island.
-@MainActor
+/// Views read `@Observable` models, so changes (e.g. a new live activity) redraw the island.
+/// Everything runs on the main thread.
 protocol NotchModule: AnyObject {
-    static var descriptor: ModuleDescriptor { get }
-    /// False when the module can't run on this Mac (e.g. it needs a newer macOS).
-    static var isAvailable: Bool { get }
-
-    init(context: ModuleContext)
     func start()
     func stop()
 
@@ -68,10 +63,28 @@ protocol NotchModule: AnyObject {
 }
 
 extension NotchModule {
-    static var isAvailable: Bool { true }
+    func start() {}
+    func stop() {}
     var liveActivity: LiveActivity? { nil }
     func makeTabView() -> AnyView? { nil }
     func makeHomeCard() -> AnyView? { nil }
     func makeHeaderBadge() -> AnyView? { nil }
     func makeSettingsView() -> AnyView? { nil }
+}
+
+/// How the host knows a module before creating it. `make` can wrap a model that
+/// lives longer than the module (the same shape as ModuleRegistration on Windows).
+struct ModuleRegistration {
+    let descriptor: ModuleDescriptor
+    /// False when the module can't run on this Mac (e.g. it needs a newer macOS).
+    let isAvailable: () -> Bool
+    let make: (ModuleContext) -> any NotchModule
+
+    init(_ descriptor: ModuleDescriptor,
+         isAvailable: @escaping () -> Bool = { true },
+         make: @escaping (ModuleContext) -> any NotchModule) {
+        self.descriptor = descriptor
+        self.isAvailable = isAvailable
+        self.make = make
+    }
 }

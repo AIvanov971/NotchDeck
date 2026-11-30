@@ -4,13 +4,11 @@ import Observation
 /// Runs the island's modules: creates and starts the enabled ones, stops the ones
 /// turned off, and answers "which tabs / cards / badges / live activity now?".
 ///
-/// The on/off state lives in `modules.<id>.enabled`, the same keys `AppSettings`
-/// uses for its `show…` switches, so both always agree on what's stored.
-@MainActor
+/// The on/off state lives in `modules.<id>.enabled`. Mirrors ModuleHost.cs on Windows.
 @Observable
 final class ModuleHost {
-    /// Module types in display order (the order of `ModuleCatalog.all`).
-    @ObservationIgnored let types: [any NotchModule.Type]
+    /// In display order (the order of `ModuleCatalog.all`).
+    @ObservationIgnored let registrations: [ModuleRegistration]
     @ObservationIgnored private let defaults: UserDefaults
     /// Set by the window owner before `start()`.
     @ObservationIgnored var actions = ModuleHostActions()
@@ -18,40 +16,50 @@ final class ModuleHost {
     private(set) var running: [ModuleID: any NotchModule] = [:]
     private var enabledIDs: Set<ModuleID>
     private var isStarted = false
+    /// False while rendering previews: modules are created (for their views) but not started.
+    @ObservationIgnored private var startsModules = true
 
-    init(types: [any NotchModule.Type], defaults: UserDefaults = .standard) {
-        self.types = types
+    init(registrations: [ModuleRegistration], defaults: UserDefaults = .standard) {
+        self.registrations = registrations
         self.defaults = defaults
-        enabledIDs = Set(types.compactMap { type in
-            let key = SettingsKeys.moduleEnabled(type.descriptor.id)
-            let on = (defaults.object(forKey: key) as? NSNumber)?.boolValue ?? type.descriptor.defaultEnabled
-            return on ? type.descriptor.id : nil
+        enabledIDs = Set(registrations.compactMap { registration in
+            let id = registration.descriptor.id
+            let stored = (defaults.object(forKey: SettingsKeys.moduleEnabled(id)) as? NSNumber)?.boolValue
+            return stored ?? registration.descriptor.defaultEnabled ? id : nil
         })
     }
 
     func isEnabled(_ id: ModuleID) -> Bool { enabledIDs.contains(id) }
+    func isRunning(_ id: ModuleID) -> Bool { running[id] != nil }
 
     /// Turns a module on or off, saves it, and starts or stops it if the host runs.
     func setEnabled(_ id: ModuleID, _ on: Bool) {
-        guard let type = type(for: id) else { return }
+        guard let registration = registration(for: id) else { return }
         defaults.set(on, forKey: SettingsKeys.moduleEnabled(id))
         if on { enabledIDs.insert(id) } else { enabledIDs.remove(id) }
         guard isStarted else { return }
-        if on { launch(type) } else { shutDown(id) }
+        if on { launch(registration) } else { shutDown(id) }
     }
 
-    func start() {
+    /// Creates and starts the enabled modules. With `startModules: false` (previews)
+    /// the modules are created for their views but never started.
+    func start(startModules: Bool = true) {
         guard !isStarted else { return }
         isStarted = true
-        for type in types where enabledIDs.contains(type.descriptor.id) { launch(type) }
+        startsModules = startModules
+        for registration in registrations where enabledIDs.contains(registration.descriptor.id) {
+            launch(registration)
+        }
     }
 
     func stop() {
-        for type in types.reversed() { shutDown(type.descriptor.id) }
+        for registration in registrations.reversed() { shutDown(registration.descriptor.id) }
         isStarted = false
     }
 
     func module(_ id: ModuleID) -> (any NotchModule)? { running[id] }
+
+    func descriptor(_ id: ModuleID) -> ModuleDescriptor? { registration(for: id)?.descriptor }
 
     var visibleTabs: [ModuleID] { runningIDs(with: .tab) }
     var homeCards: [ModuleID] { runningIDs(with: .homeCard) }
@@ -61,8 +69,8 @@ final class ModuleHost {
     /// module that comes first in display order wins.
     var currentActivity: LiveActivity? {
         var best: LiveActivity?
-        for type in types {
-            guard let activity = running[type.descriptor.id]?.liveActivity else { continue }
+        for registration in registrations {
+            guard let activity = running[registration.descriptor.id]?.liveActivity else { continue }
             if best == nil || activity.priority > best!.priority { best = activity }
         }
         return best
@@ -70,30 +78,28 @@ final class ModuleHost {
 
     // MARK: Private
 
-    private func type(for id: ModuleID) -> (any NotchModule.Type)? {
-        types.first { $0.descriptor.id == id }
+    private func registration(for id: ModuleID) -> ModuleRegistration? {
+        registrations.first { $0.descriptor.id == id }
     }
 
     private func runningIDs(with placement: ModulePlacement) -> [ModuleID] {
-        // A plain closure on purpose: `types.map(\.descriptor)` (a key path on an
-        // existential metatype) crashes the Swift 6.4 compiler in SILGen.
-        types.compactMap { type -> ModuleID? in
-            let descriptor = type.descriptor
+        registrations.compactMap { registration -> ModuleID? in
+            let descriptor = registration.descriptor
             return descriptor.placements.contains(placement) && running[descriptor.id] != nil ? descriptor.id : nil
         }
     }
 
-    private func launch(_ type: any NotchModule.Type) {
-        let id = type.descriptor.id
-        guard running[id] == nil, type.isAvailable else { return }
-        let module = type.init(context: ModuleContext(
+    private func launch(_ registration: ModuleRegistration) {
+        let id = registration.descriptor.id
+        guard running[id] == nil, registration.isAvailable() else { return }
+        let module = registration.make(ModuleContext(
             settings: ModuleSettings(moduleID: id, defaults: defaults), actions: actions))
         running[id] = module
-        module.start()
+        if startsModules { module.start() }
     }
 
     private func shutDown(_ id: ModuleID) {
         guard let module = running.removeValue(forKey: id) else { return }
-        module.stop()
+        if startsModules { module.stop() }
     }
 }
