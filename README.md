@@ -70,6 +70,8 @@ The trip to the Stop button and the stop shortcut aren't recorded. Every key or 
 2. Move **NotchDeck.app** to your Applications folder.
 3. This build isn't notarized by Apple, so macOS will block it the first time you open it. Open it once, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
+From the first version with the updater on, NotchDeck checks for new versions once a day and installs them in place, keeping your permissions. Use **Check for Updates…** in the menu bar to look now, and **Settings → About** to turn automatic checks off or to get beta versions.
+
 ## Build and run
 
 ```bash
@@ -148,5 +150,5 @@ Pull requests are welcome. Widget ideas, bug fixes and screenshots from other Ma
 ## License
 
 NotchDeck is released under the [MIT License](LICENSE).
-It bundles [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) by Jonas van den Berg, under the BSD 3-Clause License.
+It bundles [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) by Jonas van den Berg, under the BSD 3-Clause License, and [Sparkle](https://sparkle-project.org) for updates, under the MIT License.
 NotchDeck is not affiliated with Apple.

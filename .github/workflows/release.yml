@@ -46,6 +46,12 @@ jobs:
         run: |
           # Also rejects anything that isn't vX.Y.Z or vX.Y.Z-beta.N.
           Scripts/set-version.sh --check "$TAG"
+          # Without the update key the app can't install updates (docs/RELEASING.md).
+          KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' Sources/NotchDeck/Resources/Info.plist)"
+          if [[ -z "$KEY" || "$KEY" == '$'* ]]; then
+            echo "::error::SUPublicEDKey in Info.plist is not set. See docs/RELEASING.md."
+            exit 1
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           if [[ "$TAG" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
 

@@ -17,7 +17,7 @@ struct SettingsView: View {
                 .tabItem { Label("About", systemImage: "info.circle") }
         }
         .padding(20)
-        .frame(width: 520, height: 440)
+        .frame(width: 520, height: 500)
     }
 }
 
@@ -218,6 +218,36 @@ private struct PermissionRow: View {
     }
 }
 
+private struct UpdateSettings: View {
+    @Bindable var updater: UpdaterController
+
+    var body: some View {
+        if updater.isAvailable {
+            VStack(spacing: 8) {
+                Button(updater.pendingVersion.map { "Update to \($0)…" } ?? "Check for Updates…") {
+                    updater.checkForUpdates()
+                }
+                .disabled(!updater.canCheckForUpdates)
+                Toggle("Check for updates automatically", isOn: $updater.automaticallyChecks)
+                Picker("Updates", selection: $updater.channel) {
+                    ForEach(UpdaterController.Channel.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 220)
+                Text(updater.channel == .beta
+                     ? "You'll get beta versions as well as stable ones."
+                     : "You'll get stable versions only.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        } else {
+            Text("Updates are off in development builds.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
 private struct AboutSettings: View {
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
@@ -234,7 +264,9 @@ private struct AboutSettings: View {
                 .multilineTextAlignment(.center)
                 .font(.callout)
             Divider().padding(.vertical, 4)
-            Text("Now Playing uses mediaremote-adapter by Jonas van den Berg (BSD 3-Clause).")
+            UpdateSettings(updater: UpdaterController.shared)
+            Divider().padding(.vertical, 4)
+            Text("Now Playing uses mediaremote-adapter by Jonas van den Berg (BSD 3-Clause).\nUpdates use Sparkle (MIT).")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

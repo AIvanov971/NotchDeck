@@ -18,6 +18,13 @@ private struct MenuContent: View {
     var body: some View {
         Button("Settings…") { delegate.showSettings() }
             .keyboardShortcut(",")
+        let updater = UpdaterController.shared
+        if updater.isAvailable {
+            Button(updater.pendingVersion.map { "Update to \($0)…" } ?? "Check for Updates…") {
+                updater.checkForUpdates()
+            }
+            .disabled(!updater.canCheckForUpdates)
+        }
         if delegate.vm.settings.showMacros {
             Divider()
             Button(delegate.vm.macros.isRecording ? "Stop Recording Macro" : "Record Macro") {
@@ -80,6 +87,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let keys = MediaKeyController(vm: vm)
         if vm.settings.replaceSystemHUD { keys.start(promptForPermission: false) }
         mediaKeys = keys
+
+        UpdaterController.shared.start()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -117,7 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func showSettings() {
         vm.onRequestCollapse?()
         if settingsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 460),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 520),
                                   styleMask: [.titled, .closable, .miniaturizable],
                                   backing: .buffered, defer: false)
             window.title = "NotchDeck Settings"

@@ -4,9 +4,14 @@ import PackageDescription
 let package = Package(
     name: "NotchDeck",
     platforms: [.macOS(.v14)],
+    dependencies: [
+        // Auto-updates (MIT). Scripts/bundle.sh embeds and signs the framework.
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
+    ],
     targets: [
         .executableTarget(
             name: "NotchDeck",
+            dependencies: [.product(name: "Sparkle", package: "Sparkle")],
             path: "Sources/NotchDeck",
             exclude: ["Resources"],
             swiftSettings: [.swiftLanguageMode(.v5)],

@@ -1,0 +1,100 @@
+name: Appcast
+
+# Adds a release to the macOS update feed (Sparkle) on GitHub Pages:
+# https://aivanov971.github.io/NotchDeck/appcast.xml
+#
+# It runs when a release is *published*, so drafts never reach users. Releases
+# marked as pre-release go to the beta channel. "Run workflow" re-adds a release.
+# See docs/RELEASING.md.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release to add, e.g. v0.3.0
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: appcast
+  cancel-in-progress: false
+
+jobs:
+  appcast:
+    # Old Windows-only releases (windows-v…) have no macOS app.
+    if: ${{ github.event_name == 'workflow_dispatch' || !startsWith(github.event.release.tag_name, 'windows-') }}
+    runs-on: macos-15
+    # Holds SPARKLE_ED_PRIVATE_KEY.
+    environment: release
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+      SPARKLE_VERSION: 2.10.1
+      SPARKLE_SHA256: 1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+      - name: Check the tag
+        # Also rejects anything that isn't vX.Y.Z or vX.Y.Z-beta.N.
+        run: Scripts/set-version.sh --check "$TAG"
+      - name: Download the macOS app
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body,isPrerelease,isDraft > release.json
+          if [[ "$(jq -r .isDraft release.json)" == "true" ]]; then
+            echo "::error::$TAG is still a draft. Publish it first."
+            exit 1
+          fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "NotchDeck-macOS-$TAG.zip" --dir dist
+      - name: Check the app's signature and version
+        run: |
+          ditto -x -k "dist/NotchDeck-macOS-$TAG.zip" dist/app
+          Scripts/bundle.sh --verify-dr dist/app/NotchDeck.app
+          PLIST=dist/app/NotchDeck.app/Contents/Info.plist
+          echo "SHORT_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")" >> "$GITHUB_ENV"
+          echo "BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")" >> "$GITHUB_ENV"
+      - name: Get Sparkle's tools
+        run: |
+          curl -fsSL -o sparkle.tar.xz \
+            "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz"
+          echo "$SPARKLE_SHA256  sparkle.tar.xz" | shasum -a 256 -c -
+          mkdir sparkle && tar -xf sparkle.tar.xz -C sparkle
+      - name: Check out the gh-pages branch
+        run: |
+          if git fetch --depth 1 origin "+refs/heads/gh-pages:refs/remotes/origin/gh-pages"; then
+            git worktree add -B gh-pages pages origin/gh-pages
+          else
+            git worktree add --orphan -b gh-pages pages
+          fi
+          touch pages/.nojekyll
+      - name: Add the release to the feed
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          if [[ -z "$SPARKLE_ED_PRIVATE_KEY" ]]; then
+            echo "::error::The SPARKLE_ED_PRIVATE_KEY secret is missing. See docs/RELEASING.md."
+            exit 1
+          fi
+          ZIP="dist/NotchDeck-macOS-$TAG.zip"
+          SIGNATURE="$(printf '%s' "$SPARKLE_ED_PRIVATE_KEY" | sparkle/bin/sign_update --ed-key-file - -p "$ZIP")"
+          jq -r '.body // ""' release.json > notes.md
+          CHANNEL=()
+          if [[ "$(jq -r .isPrerelease release.json)" == "true" ]]; then CHANNEL=(--channel beta); fi
+          python3 Scripts/update-appcast.py --appcast pages/appcast.xml --archive "$ZIP" \
+            --signature "$SIGNATURE" --short-version "$SHORT_VERSION" --build "$BUILD" \
+            --url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/NotchDeck-macOS-$TAG.zip" \
+            --notes-file notes.md "${CHANNEL[@]}"
+          # The app only accepts a signed feed (SURequireSignedFeed).
+          printf '%s' "$SPARKLE_ED_PRIVATE_KEY" | sparkle/bin/sign_update --ed-key-file - pages/appcast.xml
+      - name: Publish the feed
+        working-directory: pages
+        run: |
+          git add appcast.xml .nojekyll
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Appcast: NotchDeck $TAG"
+          git push origin gh-pages

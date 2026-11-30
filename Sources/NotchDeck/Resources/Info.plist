@@ -38,5 +38,15 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>MIT License. NotchDeck contributors.</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://aivanov971.github.io/NotchDeck/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>6qeOAKZiWoFAtdfy5VXkU7vUml5+PFj0WAPtAGicTEs=</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 </dict>
 </plist>
