@@ -19,10 +19,10 @@ final class UpdaterController: NSObject {
         var title: String { self == .stable ? "Stable" : "Beta" }
     }
 
-    static let channelKey = "settings.updates.channel"
+    static let channelKey = SettingsKeys.updatesChannel
     /// Testing only: points the app at another feed (e.g. a local server).
     /// Updates must still carry a valid signature from the release key.
-    static let feedOverrideKey = "settings.updates.feedURL"
+    static let feedOverrideKey = SettingsKeys.updatesFeedURL
 
     /// False in development builds (`swift run`, no app bundle) and when Info.plist
     /// has no feed or key. Then nothing is checked and the UI says so.
@@ -51,6 +51,7 @@ final class UpdaterController: NSObject {
     @ObservationIgnored private var canCheckObservation: NSKeyValueObservation?
 
     private override init() {
+        _ = AppSettings.shared  // runs the settings migration (settings.updates.channel → updates.channel)
         channel = Channel(rawValue: UserDefaults.standard.string(forKey: Self.channelKey) ?? "") ?? .stable
         super.init()
     }
