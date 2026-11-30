@@ -1,0 +1,22 @@
+# winget default-locale manifest.
+PackageIdentifier: AIvanov971.NotchDeck
+PackageVersion: 0.3.0
+PackageLocale: en-US
+Publisher: AIvanov971
+PublisherUrl: https://github.com/AIvanov971
+PublisherSupportUrl: https://github.com/AIvanov971/NotchDeck/issues
+PackageName: NotchDeck
+PackageUrl: https://github.com/AIvanov971/NotchDeck
+License: MIT
+LicenseUrl: https://github.com/AIvanov971/NotchDeck/blob/main/LICENSE
+ShortDescription: A hover-to-open island at the top of the screen with music, calendar, clipboard, file shelf, timer and a macro recorder.
+Tags:
+- island
+- notch
+- media
+- clipboard
+- macros
+- productivity
+ReleaseNotesUrl: https://github.com/AIvanov971/NotchDeck/releases/tag/v0.3.0
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0

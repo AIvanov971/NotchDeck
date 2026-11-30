@@ -1,0 +1,7 @@
+# winget version manifest. Submit the three files in this folder to
+# microsoft/winget-pkgs under manifests/a/AIvanov971/NotchDeck/<version>/ (see docs/RELEASING.md).
+PackageIdentifier: AIvanov971.NotchDeck
+PackageVersion: 0.3.0
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.10.0
