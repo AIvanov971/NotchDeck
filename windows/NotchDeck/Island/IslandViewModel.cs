@@ -59,40 +59,58 @@ public sealed class IslandViewModel : ObservableObject
             RaiseAccessory();
         };
 
-        NowPlaying.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(NowPlayingModel.IsPlaying)) RaiseAccessory(); };
-        Timer.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(TimerModel.IsRunning)) RaiseAccessory(); };
+        Host = new ModuleHost(new[]
+        {
+            new ModuleRegistration(ModuleCatalog.NowPlaying, _ => new NowPlayingModule(NowPlaying)),
+            new ModuleRegistration(ModuleCatalog.Calendar, _ => new CalendarModule(Calendar)),
+            new ModuleRegistration(ModuleCatalog.Shelf, _ => new ShelfModule()),
+            new ModuleRegistration(ModuleCatalog.Clipboard, _ => new ClipboardModule(Clipboard, _messages)),
+            new ModuleRegistration(ModuleCatalog.Macros, _ => new MacrosModule(Macros)),
+            new ModuleRegistration(ModuleCatalog.Timer, _ => new TimerModule(Timer)),
+            new ModuleRegistration(ModuleCatalog.Battery, _ => new BatteryModule(Battery)),
+        }, Settings.Store);
+
+        Host.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ModuleHost.CurrentActivity)) RaiseAccessory(); };
         Macros.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MacroService.State)) RaiseAccessory(); };
         Settings.PropertyChanged += OnSettingsChanged;
     }
 
-    public void Start()
+    /// <summary>Runs the widgets as modules (modules.&lt;id&gt;.enabled, same as the Show… switches).</summary>
+    public ModuleHost Host { get; }
+
+    public void Start() => Host.Start();
+
+    /// <summary>The Show… switches in Settings turn modules on and off; the host starts/stops them.</summary>
+    private static readonly (string Property, string ModuleId)[] Switches =
     {
-        if (Settings.ShowNowPlaying) NowPlaying.Start();
-        if (Settings.ShowCalendar) Calendar.Start();
-        if (Settings.ShowClipboard) Clipboard.Start(_messages);
-        if (Settings.ShowBattery) Battery.Start();
-    }
+        (nameof(AppSettings.ShowNowPlaying), ModuleIds.NowPlaying),
+        (nameof(AppSettings.ShowCalendar), ModuleIds.Calendar),
+        (nameof(AppSettings.ShowShelf), ModuleIds.Shelf),
+        (nameof(AppSettings.ShowClipboard), ModuleIds.Clipboard),
+        (nameof(AppSettings.ShowMacros), ModuleIds.Macros),
+        (nameof(AppSettings.ShowTimer), ModuleIds.Timer),
+        (nameof(AppSettings.ShowBattery), ModuleIds.Battery),
+    };
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        switch (e.PropertyName)
+        foreach (var (property, id) in Switches)
         {
-            case nameof(AppSettings.ShowNowPlaying):
-                if (Settings.ShowNowPlaying) NowPlaying.Start(); else NowPlaying.Stop();
-                break;
-            case nameof(AppSettings.ShowCalendar):
-                if (Settings.ShowCalendar) Calendar.Start(); else Calendar.Stop();
-                break;
-            case nameof(AppSettings.ShowClipboard):
-                if (Settings.ShowClipboard) Clipboard.Start(_messages); else Clipboard.Stop();
-                break;
-            case nameof(AppSettings.ShowBattery):
-                if (Settings.ShowBattery) Battery.Start(); else Battery.Stop();
-                break;
+            if (e.PropertyName != property) continue;
+            Host.SetEnabled(id, Settings.Store.Get(SettingsKeys.ModuleEnabled(id), true));
         }
         if (!IsTabVisible(CurrentTab)) CurrentTab = IslandTab.Home;
         RaiseAccessory();
     }
+
+    private static string? ModuleOf(IslandTab tab) => tab switch
+    {
+        IslandTab.Shelf => ModuleIds.Shelf,
+        IslandTab.Clipboard => ModuleIds.Clipboard,
+        IslandTab.Timer => ModuleIds.Timer,
+        IslandTab.Macros => ModuleIds.Macros,
+        _ => null,
+    };
 
     // MARK: Island state
 
@@ -109,15 +127,9 @@ public sealed class IslandViewModel : ObservableObject
     private IslandTab _currentTab = IslandTab.Home;
     public IslandTab CurrentTab { get => _currentTab; set => SetProperty(ref _currentTab, value); }
 
-    public bool IsTabVisible(IslandTab tab) => tab switch
-    {
-        IslandTab.Home => true,
-        IslandTab.Shelf => Settings.ShowShelf,
-        IslandTab.Clipboard => Settings.ShowClipboard,
-        IslandTab.Timer => Settings.ShowTimer,
-        IslandTab.Macros => Settings.ShowMacros,
-        _ => false,
-    };
+    /// <summary>Home always; a module's tab while the module runs.</summary>
+    public bool IsTabVisible(IslandTab tab) =>
+        tab == IslandTab.Home || (ModuleOf(tab) is { } id && Host.Module(id) is not null);
 
     public IslandAccessory Accessory
     {
@@ -128,9 +140,13 @@ public sealed class IslandViewModel : ObservableObject
             if (Macros.IsPlaying) return IslandAccessory.Playing;
             if (_showCharging) return IslandAccessory.Charging;
             if (!Settings.LiveActivities) return IslandAccessory.None;
-            if (Settings.ShowTimer && Timer.IsRunning) return IslandAccessory.Timer;
-            if (Settings.ShowNowPlaying && NowPlaying.IsPlaying) return IslandAccessory.Music;
-            return IslandAccessory.None;
+            // The running module with the highest-priority live activity (timer over music).
+            return Host.CurrentActivity?.ModuleId switch
+            {
+                ModuleIds.Timer => IslandAccessory.Timer,
+                ModuleIds.NowPlaying => IslandAccessory.Music,
+                _ => IslandAccessory.None,
+            };
         }
     }
 
@@ -155,8 +171,8 @@ public sealed class IslandViewModel : ObservableObject
     {
         if (!IsTabVisible(CurrentTab)) CurrentTab = IslandTab.Home;
         if (Macros.IsRecording || Macros.IsPlaying) CurrentTab = IslandTab.Macros;
-        if (Settings.ShowCalendar) Calendar.RefreshIfStale();
-        if (Settings.ShowBattery) Battery.Poll();
+        (Host.Module(ModuleIds.Calendar) as CalendarModule)?.RefreshIfStale();
+        (Host.Module(ModuleIds.Battery) as BatteryModule)?.Poll();
         Shelf.Prune();
     }
 
