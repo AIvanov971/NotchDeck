@@ -58,22 +58,22 @@ You need the certificate that `Scripts/setup-signing.sh` created on your Mac
    manager), then delete `~/Desktop/notchdeck-signing.p12`. If the certificate is
    ever lost, every user has to grant Accessibility again.
 
-5. **Create the update key** (macOS updates, Sparkle). Run once; it keeps the
-   private key in your login keychain and prints the public key:
+5. **The update key** (macOS updates, Sparkle) already exists: it was created on
+   2026-11-30 in your login keychain under the account `notchdeck`, and its public
+   half is `SUPublicEDKey` in `Sources/NotchDeck/Resources/Info.plist`. Check it with:
 
    ```bash
-   swift package resolve && .build/artifacts/sparkle/Sparkle/bin/generate_keys
+   swift package resolve && .build/artifacts/sparkle/Sparkle/bin/generate_keys --account notchdeck -p
    ```
 
-   Put the printed public key into `Sources/NotchDeck/Resources/Info.plist` as the
-   value of `SUPublicEDKey` (replacing `$(SPARKLE_PUBLIC_ED_KEY)`) and commit it. The
-   release workflow refuses to run until it's there.
+   The printed key must equal `SUPublicEDKey`. Never generate a new one: installed
+   copies only accept updates signed with this key.
 
 6. **Add the private update key to the `release` environment**, then back it up
    next to the .p12 and delete the exported file:
 
    ```bash
-   .build/artifacts/sparkle/Sparkle/bin/generate_keys -x ~/Desktop/sparkle-private-key.txt
+   .build/artifacts/sparkle/Sparkle/bin/generate_keys --account notchdeck -x ~/Desktop/sparkle-private-key.txt
    ```
 
    ```bash
