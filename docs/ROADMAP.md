@@ -189,7 +189,7 @@ windows/NotchDeck.Tests/
 - [x] **0.3** Velopack on Windows (#4)
 - [x] **0.4** Ship **v0.3.0** on both platforms, the last manual update (#5; published 2026-11-30, plus fixes #6, #7)
 - [x] **0.5** Mac module core plus settings v2 migration (no UI change) (this PR). `AppSettings` keeps its property names on top of the v2 keys; `ModuleHost` is wired in with 0.7a.
-- [ ] **0.6** Same on Windows, plus the test project
+- [x] **0.6** Same on Windows, plus the test project (this PR). Core logic lives in `windows/NotchDeck.Core` (no WPF) so `windows/NotchDeck.Tests` also runs on macOS/Linux; unreadable settings are kept as `settings.corrupt-<date>.json`.
 - [ ] **0.7a/b** Port widgets to modules (mac, then Windows; each widget is one commit)
 - [ ] **0.8** Settings UI generated from the registry
 - [ ] **0.9** Homebrew tap and winget

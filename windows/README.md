@@ -63,6 +63,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). It builds on 
 cd windows/NotchDeck
 dotnet run                    # build and start
 dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
+dotnet test ../NotchDeck.Tests   # settings + module tests (also run on macOS and Linux)
 ```
 
 ## Project layout
@@ -76,10 +77,13 @@ windows/NotchDeck/
   Automation/     the AI seam: IAutomationProvider and the JSON workflow schema
   Interop/        Win32: low-level hooks, SendInput, hotkeys, message window
   Settings/       Settings window
-  Core/           settings, logging, MVVM helpers, converters, tray icon
+  Core/           settings, logging, MVVM helpers, converters, tray icon, updates
   Themes/         island styles
+windows/NotchDeck.Core/   no WPF: module catalog and host, settings store and migration
+windows/NotchDeck.Tests/  xUnit tests for NotchDeck.Core
+shared/modules.json       the module list both apps are checked against
 ```
 
 ## Troubleshooting
 
-Settings → **Open log file** shows `%APPDATA%\NotchDeck\log.txt`. Settings live in `%APPDATA%\NotchDeck\settings.json`. If a shortcut is already taken by another app, Settings says so in red.
+Settings → **Open log file** shows `%APPDATA%\NotchDeck\log.txt`. Settings live in `%APPDATA%\NotchDeck\settings.json`. If that file can't be read, NotchDeck starts with default settings and keeps the old file as `settings.corrupt-<date>.json`. Updating from v0.3.0 or earlier keeps a copy of your old settings as `settings.v1.json`. If a shortcut is already taken by another app, Settings says so in red.
