@@ -135,6 +135,10 @@ windows/      NotchDeck for Windows
 Vendor/       mediaremote-adapter (git submodule)
 ```
 
+## Roadmap
+
+Where NotchDeck is heading (modules, auto-updates, multiple monitors, more calendars, new modules) is in [docs/ROADMAP.md](docs/ROADMAP.md).
+
 ## Contributing
 
 Pull requests are welcome. Widget ideas, bug fixes and screenshots from other MacBook models are especially useful. See [CONTRIBUTING.md](CONTRIBUTING.md).
