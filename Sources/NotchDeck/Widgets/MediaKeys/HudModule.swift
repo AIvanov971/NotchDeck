@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// Volume and brightness HUD: replaces the system HUD with one in the notch.
 /// Needs Accessibility; it asks only when the user turns it on in Settings, not at launch.
@@ -13,4 +13,10 @@ final class HudModule: NotchModule {
 
     func start() { controller()?.start(promptForPermission: promptForPermission()) }
     func stop() { controller()?.stop() }
+
+    func makeSettingsView() -> AnyView? {
+        AnyView(Text("The HUD needs Accessibility permission to read the volume and brightness keys.")
+            .font(.caption)
+            .foregroundStyle(.secondary))
+    }
 }

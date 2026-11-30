@@ -173,3 +173,25 @@ struct ModuleHostTests {
         #expect(log.events == ["make testTab", "make testCard"])
     }
 }
+
+// MARK: Settings
+
+@Suite("Settings from the module list")
+struct WidgetSettingsTests {
+    @Test func groupsTheCatalogLikeTheOldHandWrittenTab() {
+        let groups = WidgetSettings.groups(for: ModuleCatalog.all)
+        #expect(groups.map(\.title) == ["Home", "Tabs", "System"])
+        #expect(groups[0].modules.map(\.id) == [.nowPlaying, .calendar])
+        #expect(groups[1].modules.map(\.id) == [.shelf, .clipboard, .macros, .timer])
+        #expect(groups[2].modules.map(\.id) == [.battery, .hud])
+    }
+
+    @Test func anyNewModuleGetsASwitch() {
+        let extra = ModuleDescriptor(id: ModuleID("teleprompter"), displayName: "Teleprompter", symbol: "text.bubble",
+                                     placements: [.tab, .liveActivity], permissions: [.microphone],
+                                     defaultEnabled: false, legacyEnabledKey: nil)
+        let groups = WidgetSettings.groups(for: ModuleCatalog.all + [extra])
+        #expect(groups.flatMap(\.modules).map(\.id).contains(ModuleID("teleprompter")))
+        #expect(groups.flatMap(\.modules).count == ModuleCatalog.all.count + 1)
+    }
+}
