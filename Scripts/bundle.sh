@@ -6,6 +6,11 @@
 #   CONFIG=debug Scripts/bundle.sh              # debug build
 #   SIGN_IDENTITY="My Cert" Scripts/bundle.sh   # sign with a real identity
 #   ARCHS="arm64" Scripts/bundle.sh             # faster, Apple silicon only
+#   VERIFY_DR=1 Scripts/bundle.sh               # fail unless the signature matches releases
+#   Scripts/bundle.sh --verify-dr [path.app]    # only check an existing app (default build/NotchDeck.app)
+#
+# Release builds (see docs/RELEASING.md) also set SIGN_KEYCHAIN, SIGN_KEYCHAIN_PASSWORD
+# and OUTPUT_ZIP (the zip's path, default build/NotchDeck.zip).
 #
 # By default the app is a universal binary (Apple silicon + Intel).
 # Output: build/NotchDeck.app and build/NotchDeck.zip (the zip is what gets released).
@@ -21,8 +26,32 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+
+# Every release must carry the same designated requirement as the last one, or
+# macOS forgets Accessibility and the other permissions for every user.
+# Scripts/designated-requirement.txt holds the one users already trust.
+verify_dr() {
+    local app="$1" expected actual
+    expected="$(tr -d '\n' < "$ROOT/Scripts/designated-requirement.txt")"
+    # Ad-hoc signatures print an implicit requirement as "# designated => cdhash …".
+    actual="$(codesign -d -r- "$app" 2>&1 | sed -n 's/^#* *designated => //p')"
+    if [[ "$actual" != "$expected" ]]; then
+        echo "!! Designated requirement mismatch for $app" >&2
+        echo "   expected: $expected" >&2
+        echo "   actual:   ${actual:-<none>}" >&2
+        echo "   Users would lose Accessibility. Sign with the release identity (docs/RELEASING.md)." >&2
+        return 1
+    fi
+    echo "==> Designated requirement matches releases"
+}
+
+if [[ "${1:-}" == "--verify-dr" ]]; then
+    verify_dr "${2:-$ROOT/build/NotchDeck.app}"
+    exit
+fi
+
 CONFIG="${CONFIG:-release}"
-SIGN_KEYCHAIN=""
+SIGN_KEYCHAIN="${SIGN_KEYCHAIN:-}"
 SIGNING_ENV="$HOME/Library/Application Support/NotchDeck-dev/signing.env"
 if [[ -z "${SIGN_IDENTITY:-}" && -f "$SIGNING_ENV" ]]; then
     # Written by Scripts/setup-signing.sh (read as data, not executed).
@@ -45,7 +74,7 @@ STAGE="$(mktemp -d "${TMPDIR:-/tmp}/notchdeck-bundle.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 APP="$STAGE/NotchDeck.app"
 FINAL_APP="$BUILD/NotchDeck.app"
-ZIP="$BUILD/NotchDeck.zip"
+ZIP="${OUTPUT_ZIP:-$BUILD/NotchDeck.zip}"
 ADAPTER_SRC="$ROOT/Vendor/mediaremote-adapter"
 ADAPTER_BUILD="$BUILD/mediaremote-adapter"
 
@@ -101,9 +130,9 @@ fi
 
 CODESIGN=(codesign --force --sign "$SIGN_IDENTITY")
 if [[ -n "$SIGN_KEYCHAIN" ]]; then
-    security unlock-keychain -p "" "$SIGN_KEYCHAIN"
+    security unlock-keychain -p "${SIGN_KEYCHAIN_PASSWORD:-}" "$SIGN_KEYCHAIN"
     CODESIGN+=(--keychain "$SIGN_KEYCHAIN")
-    echo "==> Signing with the local NotchDeck certificate"
+    echo "==> Signing with the NotchDeck certificate"
 else
     echo "==> Signing (identity: $SIGN_IDENTITY)"
 fi
@@ -116,8 +145,12 @@ if [[ -d "$APP/Contents/Resources/MediaRemoteAdapter" ]]; then
 fi
 "${CODESIGN[@]}" "$APP"
 codesign --verify --strict "$APP"
+if [[ "${VERIFY_DR:-}" == "1" ]]; then
+    verify_dr "$APP"
+fi
 
 echo "==> Packaging"
+mkdir -p "$(dirname "$ZIP")"
 rm -f "$ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"
 rm -rf "$FINAL_APP"

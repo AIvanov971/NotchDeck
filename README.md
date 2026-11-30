@@ -66,7 +66,7 @@ The trip to the Stop button and the stop shortcut aren't recorded. Every key or 
 
 ## Install
 
-1. Download the newest **NotchDeck-v….zip** from the [Releases page](https://github.com/AIvanov971/NotchDeck/releases/latest) and unzip it.
+1. Download the newest **NotchDeck-macOS-v….zip** (called NotchDeck-v….zip up to v0.2.1) from the [Releases page](https://github.com/AIvanov971/NotchDeck/releases/latest) and unzip it.
 2. Move **NotchDeck.app** to your Applications folder.
 3. This build isn't notarized by Apple, so macOS will block it the first time you open it. Open it once, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
@@ -130,7 +130,9 @@ Sources/NotchDeck/
   Macros/     models + JSON, recorder, player, shortcuts, Macros tab, Macro Studio
   Settings/   Settings window
 Tests/        macro format, shortcut and recorder tests (swift test)
-Scripts/      bundle.sh (builds the universal .app), make-icon.swift
+Scripts/      bundle.sh (builds the universal .app), set-version.sh, setup-signing.sh, make-icon.swift
+docs/         ROADMAP.md, RELEASING.md (how releases are built and signed)
+.github/      build.yml (every push), release.yml (version tags)
 windows/      NotchDeck for Windows
 Vendor/       mediaremote-adapter (git submodule)
 ```

@@ -1,0 +1,1 @@
+identifier "io.github.notchdeck.NotchDeck" and certificate leaf = H"f9f25a973b1bc69cde3a12f90b401d3401efc6c2"

@@ -1,0 +1,168 @@
+name: Release
+
+# Builds both apps from a version tag and creates a DRAFT GitHub release.
+# Publishing the draft stays a manual step. See docs/RELEASING.md.
+#
+#   git tag v0.3.0 && git push origin v0.3.0      # stable
+#   git tag v0.4.0-beta.1 && git push origin ...  # beta: becomes a prerelease
+#
+# "Run workflow" (workflow_dispatch) rebuilds an existing tag; with dry_run it
+# only uploads the files as workflow artifacts and creates no release.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build, e.g. v0.3.0
+        required: true
+      dry_run:
+        description: Build only; don't create a draft release
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Check version
+    runs-on: macos-15
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - id: v
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          # Also rejects anything that isn't vX.Y.Z or vX.Y.Z-beta.N.
+          Scripts/set-version.sh --check "$TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if [[ "$TAG" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
+
+  mac:
+    name: macOS app
+    needs: version
+    runs-on: macos-15
+    # Holds the signing secrets; add yourself as a required reviewer.
+    environment: release
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+          submodules: recursive
+      - name: Run tests
+        run: swift test
+      - name: Import the signing identity
+        env:
+          P12: ${{ secrets.MAC_SIGNING_P12 }}
+          P12_PASSWORD: ${{ secrets.MAC_SIGNING_P12_PASSWORD }}
+        run: |
+          if [[ -z "$P12" ]]; then
+            echo "::error::The MAC_SIGNING_P12 secret is missing. See docs/RELEASING.md."
+            exit 1
+          fi
+          KEYCHAIN="$RUNNER_TEMP/notchdeck-release.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$KEYCHAIN_PASSWORD"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security import "$RUNNER_TEMP/signing.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          # The certificate is self-signed (not trusted), so look it up without -v.
+          IDENTITY="$(security find-identity -p codesigning "$KEYCHAIN" | awk '/^ *[0-9]+\)/ { print $2; exit }')"
+          if [[ -z "$IDENTITY" ]]; then
+            echo "::error::No code-signing identity in MAC_SIGNING_P12."
+            exit 1
+          fi
+          {
+            echo "SIGN_IDENTITY=$IDENTITY"
+            echo "SIGN_KEYCHAIN=$KEYCHAIN"
+            echo "SIGN_KEYCHAIN_PASSWORD=$KEYCHAIN_PASSWORD"
+          } >> "$GITHUB_ENV"
+      - name: Build, sign and check the signature
+        env:
+          VERIFY_DR: '1'
+        run: OUTPUT_ZIP="$GITHUB_WORKSPACE/dist/NotchDeck-macOS-$TAG.zip" Scripts/bundle.sh
+      - name: Delete the keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/notchdeck-release.keychain-db" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: dist/*.zip
+          if-no-files-found: error
+
+  windows:
+    name: Windows app (${{ matrix.arch }})
+    needs: version
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        arch: [x64, arm64]
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish
+        working-directory: windows/NotchDeck
+        run: >
+          dotnet publish -c Release -r win-${{ matrix.arch }} --self-contained
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -o ../../build/win-${{ matrix.arch }}
+      - name: Zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path "build/win-${{ matrix.arch }}/NotchDeck.exe" `
+            -DestinationPath "dist/NotchDeck-Windows-$env:TAG-${{ matrix.arch }}.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-${{ matrix.arch }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  publish:
+    name: Draft GitHub release
+    needs: [version, mac, windows]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Create the draft release
+        run: |
+          FLAGS=(--draft --verify-tag --generate-notes --title "NotchDeck $TAG")
+          if [[ "$PRERELEASE" == "true" ]]; then FLAGS+=(--prerelease); fi
+          gh release create "$TAG" dist/* "${FLAGS[@]}" --repo "$GITHUB_REPOSITORY"
