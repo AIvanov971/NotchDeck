@@ -191,7 +191,7 @@ windows/NotchDeck.Tests/
 - [x] **0.5** Mac module core plus settings v2 migration (no UI change) (this PR). `AppSettings` keeps its property names on top of the v2 keys; `ModuleHost` is wired in with 0.7a.
 - [x] **0.6** Same on Windows, plus the test project (this PR). Core logic lives in `windows/NotchDeck.Core` (no WPF) so `windows/NotchDeck.Tests` also runs on macOS/Linux; unreadable settings are kept as `settings.corrupt-<date>.json`.
 - [x] **0.7a/b** Port widgets to modules. Mac (0.7a, #11): the island's tabs, Home cards, header badge and live activity come from `ModuleHost`; `Tab` and the `show…` switches are gone. Windows (0.7b): `ModuleHost` starts/stops the widgets, decides which tabs can open and picks the live activity; the island's XAML pages and the `Show…` switches stay (same `modules.<id>.enabled` values) until 0.8 builds Settings from the registry.
-- [ ] **0.8** Settings UI generated from the registry
+- [ ] **0.8** Settings UI generated from the registry. Mac done in 0.8a (Widgets tab from the module list; module options via `makeSettingsView()`). Windows (0.8b): Settings switches from the catalog, and the island's tabs/pages/Home cards from the running modules.
 - [ ] **0.9** Homebrew tap and winget
 
 #### Auto-update on Mac: Sparkle 2 (2.10.x, MIT, SPM)

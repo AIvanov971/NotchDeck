@@ -55,48 +55,46 @@ private struct GeneralSettings: View {
     }
 }
 
-private struct WidgetSettings: View {
+struct WidgetSettings: View {
     let vm: NotchViewModel
 
-    /// A module's on/off switch; the host starts or stops it.
-    private func module(_ id: ModuleID) -> Binding<Bool> {
-        Binding(get: { vm.host.isEnabled(id) }, set: { vm.host.setEnabled(id, $0) })
+    /// One section of the Widgets tab.
+    struct Group: Identifiable {
+        let title: String
+        let modules: [ModuleDescriptor]
+        var id: String { title }
+    }
+
+    /// Modules in island order, grouped by where they show up. A new module appears
+    /// here by being registered; nothing in Settings needs editing.
+    static func groups(for modules: [ModuleDescriptor]) -> [Group] {
+        let home = modules.filter { $0.placements.contains(.homeCard) }
+        let tabs = modules.filter { !$0.placements.contains(.homeCard) && $0.placements.contains(.tab) }
+        let rest = modules.filter { !$0.placements.contains(.homeCard) && !$0.placements.contains(.tab) }
+        return [Group(title: "Home", modules: home), Group(title: "Tabs", modules: tabs),
+                Group(title: "System", modules: rest)].filter { !$0.modules.isEmpty }
+    }
+
+    /// A module's on/off switch; the host starts or stops it. Only the HUD may ask for a
+    /// permission when turned on, so it goes through the app delegate.
+    private func binding(_ id: ModuleID) -> Binding<Bool> {
+        Binding(get: { vm.host.isEnabled(id) }, set: { on in
+            if id == .hud { AppDelegate.shared?.setHUDEnabled(on) } else { vm.host.setEnabled(id, on) }
+        })
     }
 
     var body: some View {
-        @Bindable var settings = vm.settings
         Form {
-            Section("Home") {
-                Toggle("Now Playing", isOn: module(.nowPlaying))
-                Toggle("Calendar", isOn: module(.calendar))
-            }
-            Section("Tabs") {
-                Toggle("File shelf", isOn: module(.shelf))
-                Toggle("Clipboard history", isOn: module(.clipboard))
-                Toggle("Timer", isOn: module(.timer))
-            }
-            Section("Macros") {
-                Toggle("Macro recorder", isOn: module(.macros))
-                HotkeySettingRow(title: "Record / stop", text: $settings.macroRecordHotkey) {
-                    vm.macros.registerHotkeys()
+            ForEach(Self.groups(for: vm.host.registrations.map(\.descriptor))) { group in
+                Section(group.title) {
+                    ForEach(group.modules) { module in
+                        Toggle(module.displayName, isOn: binding(module.id))
+                        // The module's own options, while it's on.
+                        if let options = vm.host.module(module.id)?.makeSettingsView() {
+                            options.padding(.leading, 18)
+                        }
+                    }
                 }
-                HotkeySettingRow(title: "Play last macro", text: $settings.macroPlayLastHotkey) {
-                    vm.macros.registerHotkeys()
-                }
-                Toggle("Record mouse movement (not just clicks)", isOn: $settings.recordMouseMoves)
-                ForEach(vm.macros.hotkeyProblems, id: \.self) { problem in
-                    Text(problem).font(.caption).foregroundStyle(.red)
-                }
-                Button("Open Macro Studio…") { AppDelegate.shared?.showMacroStudio(selecting: nil) }
-            }
-            Section("System") {
-                Toggle("Battery indicator & charging animation", isOn: module(.battery))
-                Toggle("Replace volume & brightness HUD", isOn: Binding(
-                    get: { vm.host.isEnabled(.hud) },
-                    set: { AppDelegate.shared?.setHUDEnabled($0) }))
-                Text("The HUD needs Accessibility permission to read the volume and brightness keys.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -104,7 +102,7 @@ private struct WidgetSettings: View {
 }
 
 /// A shortcut text field that only saves valid shortcuts.
-private struct HotkeySettingRow: View {
+struct HotkeySettingRow: View {
     let title: String
     @Binding var text: String
     let onChange: () -> Void
