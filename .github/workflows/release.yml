@@ -103,7 +103,11 @@ jobs:
       - name: Build, sign and check the signature
         env:
           VERIFY_DR: '1'
-        run: OUTPUT_ZIP="$GITHUB_WORKSPACE/dist/NotchDeck-macOS-$TAG.zip" Scripts/bundle.sh
+        run: |
+          OUTPUT_ZIP="$GITHUB_WORKSPACE/dist/NotchDeck-macOS-$TAG.zip" Scripts/bundle.sh
+          # Without the helper, Now Playing silently falls back to AppleScript.
+          test -d build/NotchDeck.app/Contents/Resources/MediaRemoteAdapter/MediaRemoteAdapter.framework \
+            || { echo "::error::The Now Playing helper (mediaremote-adapter) wasn't built."; exit 1; }
       - name: Delete the keychain
         if: always()
         run: security delete-keychain "$RUNNER_TEMP/notchdeck-release.keychain-db" || true
@@ -174,6 +178,10 @@ jobs:
       PRERELEASE: ${{ needs.version.outputs.prerelease }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+          sparse-checkout: docs/release-notes
       - uses: actions/download-artifact@v4
         with:
           pattern: release-*
@@ -184,6 +192,10 @@ jobs:
         run: sha256sum -- *.zip *.exe *.nupkg > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Create the draft release
         run: |
-          FLAGS=(--draft --verify-tag --generate-notes --title "NotchDeck $TAG")
+          FLAGS=(--draft --verify-tag --title "NotchDeck $TAG")
+          # docs/release-notes/<tag>.md is the text users see (also in the Mac
+          # update window); without it GitHub lists the merged pull requests.
+          NOTES="docs/release-notes/$TAG.md"
+          if [[ -f "$NOTES" ]]; then FLAGS+=(--notes-file "$NOTES"); else FLAGS+=(--generate-notes); fi
           if [[ "$PRERELEASE" == "true" ]]; then FLAGS+=(--prerelease); fi
           gh release create "$TAG" dist/* "${FLAGS[@]}" --repo "$GITHUB_REPOSITORY"

@@ -19,7 +19,7 @@
     <StartupObject>NotchDeck.Program</StartupObject>
     <AssemblyName>NotchDeck</AssemblyName>
     <RootNamespace>NotchDeck</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.3.0</Version>
     <Product>NotchDeck for Windows</Product>
     <Description>A hover-to-open island at the top of the screen, with media, calendar, clipboard, shelf, timer and a macro recorder.</Description>
   </PropertyGroup>
