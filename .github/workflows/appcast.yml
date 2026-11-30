@@ -27,7 +27,8 @@ jobs:
   appcast:
     # Old Windows-only releases (windows-v…) have no macOS app.
     if: ${{ github.event_name == 'workflow_dispatch' || !startsWith(github.event.release.tag_name, 'windows-') }}
-    runs-on: macos-15
+    # Intel: arm64 macOS runners are often short of capacity (see release.yml).
+    runs-on: macos-15-intel
     # Holds SPARKLE_ED_PRIVATE_KEY.
     environment: release
     env:

@@ -144,6 +144,15 @@ You need the certificate that `Scripts/setup-signing.sh` created on your Mac
   `defaults write io.github.notchdeck.NotchDeck settings.updates.feedURL http://127.0.0.1:8765/appcast.xml`
   (delete the key afterwards). Updates still need a valid signature.
 
+### If a job is cancelled with "not acquired by Runner"
+
+GitHub's arm64 macOS runners are sometimes short of capacity, and a job that waits
+about 15 minutes for one is cancelled before it runs a step. The Release and Appcast
+workflows therefore run their macOS jobs on Intel runners (`macos-15-intel`); the app
+is still universal. If it happens anyway, re-run the failed jobs. A release whose tag
+predates a workflow fix can be rebuilt with the current workflow from `main`:
+Actions → **Release** → *Run workflow* (branch `main`) → the tag → untick **dry_run**.
+
 ### Trying it without making a release
 
 Actions → **Release** → *Run workflow*, enter an existing tag and leave **dry_run**
