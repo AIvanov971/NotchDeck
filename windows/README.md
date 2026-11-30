@@ -49,7 +49,11 @@ The macro engine is built so AI can drive it later. A provider will take a reque
 
 ## Install
 
-Download `NotchDeck-Windows-v…-x64.zip` (or `-arm64`) from the [Releases page](https://github.com/AIvanov971/NotchDeck/releases), unzip it anywhere and run `NotchDeck.exe`. The builds aren't code-signed yet, so SmartScreen may say "Windows protected your PC". Click **More info → Run anyway**. Turn on **Launch when I sign in** in Settings to keep it running.
+Download `NotchDeck-Windows-v…-x64-Setup.exe` (or `-arm64-Setup.exe` for ARM PCs) from the [Releases page](https://github.com/AIvanov971/NotchDeck/releases) and run it. It installs for your user only (no administrator rights) into `%LocalAppData%\NotchDeck` and starts NotchDeck. The builds aren't code-signed yet, so SmartScreen may say "Windows protected your PC". Click **More info → Run anyway**. Turn on **Launch when I sign in** in Settings to keep it running.
+
+Prefer not to install? `NotchDeck-Windows-v…-x64.zip` is a portable copy: unzip it anywhere and run `NotchDeck.exe`.
+
+**Updates:** the installed copy and the portable copy (from v0.3.0 on) check GitHub once a day, download a new version in the background and install it the next time NotchDeck starts. **Restart to update** in the tray menu installs it right away. Settings → Updates turns automatic checks off or adds beta versions. Your settings and macros in `%APPDATA%\NotchDeck` are kept. Coming from v0.1.0 (a single `NotchDeck.exe`)? Quit it, run the Setup once, and delete the old exe; launch at sign-in moves to the installed copy by itself.
 
 ## Build from source
 

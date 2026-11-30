@@ -135,16 +135,31 @@ jobs:
           dotnet publish -c Release -r win-${{ matrix.arch }} --self-contained
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
           -p:EnableCompressionInSingleFile=true -o ../../build/win-${{ matrix.arch }}
-      - name: Zip
+      - name: Package with Velopack
+        # Installer, self-updating portable zip and the update feed. Each
+        # architecture is its own Velopack channel (win-x64, win-arm64), so both
+        # live in one GitHub release and installed copies stay on theirs.
         shell: pwsh
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
+          dotnet tool install --global vpk --version 1.2.161
+          $env:PATH = "$env:USERPROFILE\.dotnet\tools;$env:PATH"
+          $version = $env:TAG.Substring(1)
+          vpk pack --packId NotchDeck --packVersion $version `
+            --packDir "build/win-$env:ARCH" --mainExe NotchDeck.exe `
+            --packTitle NotchDeck --packAuthors "NotchDeck contributors" `
+            --channel "win-$env:ARCH" --runtime "win-$env:ARCH" `
+            --outputDir velopack --skip-updates
           New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path "build/win-${{ matrix.arch }}/NotchDeck.exe" `
-            -DestinationPath "dist/NotchDeck-Windows-$env:TAG-${{ matrix.arch }}.zip"
+          Move-Item "velopack/NotchDeck-win-$env:ARCH-Setup.exe" "dist/NotchDeck-Windows-$env:TAG-$env:ARCH-Setup.exe"
+          Move-Item "velopack/NotchDeck-win-$env:ARCH-Portable.zip" "dist/NotchDeck-Windows-$env:TAG-$env:ARCH.zip"
+          Move-Item velopack/* dist/
+          Get-ChildItem dist
       - uses: actions/upload-artifact@v4
         with:
           name: release-windows-${{ matrix.arch }}
-          path: dist/*.zip
+          path: dist/*
           if-no-files-found: error
 
   publish:
@@ -166,7 +181,7 @@ jobs:
           merge-multiple: true
       - name: Checksums
         working-directory: dist
-        run: sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: sha256sum -- *.zip *.exe *.nupkg > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Create the draft release
         run: |
           FLAGS=(--draft --verify-tag --generate-notes --title "NotchDeck $TAG")

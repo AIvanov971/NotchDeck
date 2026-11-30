@@ -54,12 +54,30 @@ public partial class App : Application
         _macros = new MacroService(_hotkeys, Dispatcher);
         _viewModel = new IslandViewModel(_macros, _messages, ShowSettings, ShowStudio);
 
+        var updates = UpdateService.Current;
         _tray = new TrayIcon(
             openStudio: () => ShowStudio(null),
             openSettings: ShowSettings,
             toggleRecording: _macros.ToggleRecording,
             setPaused: paused => _viewModel.IsPaused = paused,
+            checkForUpdates: () =>
+            {
+                if (updates.HasPendingUpdate) updates.RestartToUpdate();
+                else
+                {
+                    ShowSettings();
+                    _ = updates.CheckAsync(userInitiated: true);
+                }
+            },
             quit: Shutdown);
+        _tray.SetUpdateReady(updates.PendingVersion);
+        updates.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(UpdateService.PendingVersion)) _tray.SetUpdateReady(updates.PendingVersion);
+        };
+        updates.UpdateReady += version =>
+            _tray.Notify($"NotchDeck {version} is ready",
+                "It installs the next time NotchDeck starts. To update now, choose Restart to update in the tray menu.");
         _tray.SetRecording(false, _macros.RecordHotkeyText);
         _macros.PropertyChanged += OnMacrosChanged;
         _macros.Notify += (title, text) => _tray.Notify(title, text);
@@ -76,6 +94,13 @@ public partial class App : Application
 
         if (!string.IsNullOrEmpty(_macros.HotkeyProblems))
             _tray.Notify("Some shortcuts aren't active", _macros.HotkeyProblems);
+
+        if (updates.IsInstalled)
+        {
+            // Moving from the old portable exe to the installed copy keeps launch at sign-in working.
+            AppSettings.Current.RefreshLaunchAtLoginPath();
+            updates.StartAutomaticChecks();
+        }
     }
 
     private void OnMacrosChanged(object? sender, PropertyChangedEventArgs e)

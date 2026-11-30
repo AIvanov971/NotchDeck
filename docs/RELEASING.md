@@ -159,9 +159,28 @@ ticked. The zips appear as workflow artifacts and no release is created.
 | File | Contents |
 |---|---|
 | `NotchDeck-macOS-vX.Y.Z.zip` | Universal app (Apple silicon + Intel) |
-| `NotchDeck-Windows-vX.Y.Z-x64.zip` | Self-contained `NotchDeck.exe` |
-| `NotchDeck-Windows-vX.Y.Z-arm64.zip` | Self-contained `NotchDeck.exe` for ARM |
-| `SHA256SUMS.txt` | Checksums of the zips |
+| `NotchDeck-Windows-vX.Y.Z-x64-Setup.exe` | Installer (per user, no admin), x64 |
+| `NotchDeck-Windows-vX.Y.Z-arm64-Setup.exe` | Installer, ARM |
+| `NotchDeck-Windows-vX.Y.Z-x64.zip` / `-arm64.zip` | Portable copy that also updates itself |
+| `NotchDeck-X.Y.Z-win-x64-full.nupkg` / `-win-arm64-full.nupkg` | Update packages the Windows app downloads |
+| `releases.win-x64.json` / `releases.win-arm64.json` | Windows update feeds (Velopack), plus `assets.*.json` and `RELEASES-*` |
+| `SHA256SUMS.txt` | Checksums of the zips, installers and packages |
+
+Don't rename or delete the `.nupkg` and `.json` files of a published release:
+installed Windows copies look for them by name.
+
+## How updates work (Windows)
+
+- The app uses [Velopack](https://velopack.io). Installed and portable copies ask
+  GitHub Releases once a day (30 seconds after start, then every 24 hours) and when
+  the user clicks **Check now** or **Check for updates…** in the tray.
+- x64 and ARM builds are separate Velopack channels (`win-x64`, `win-arm64`);
+  each installed copy stays on its own. *Include beta versions* also considers
+  pre-releases.
+- A downloaded update installs the next time NotchDeck starts, or right away with
+  **Restart to update**. Velopack checks each package's SHA-256 from the feed before
+  installing. The packages aren't Authenticode-signed yet (see the roadmap).
+- Settings and macros live in `%APPDATA%\NotchDeck` and aren't touched.
 
 Before v0.3.0 the macOS app and the Windows app had separate tags
 (`v0.2.1`, `windows-v0.1.0`). Those releases stay as they are.
