@@ -80,6 +80,7 @@ ADAPTER_BUILD="$BUILD/mediaremote-adapter"
 
 # Build each architecture in its own scratch folder, then merge with lipo.
 SLICES=()
+BIN_DIRS=()
 for ARCH in $ARCHS; do
     echo "==> Building NotchDeck ($CONFIG, $ARCH)"
     SCRATCH="$ROOT/.build/$ARCH"
@@ -90,6 +91,7 @@ for ARCH in $ARCHS; do
     mkdir -p "$BUILD/slices"
     cp "$BIN_DIR/NotchDeck" "$BUILD/slices/NotchDeck-$ARCH"
     SLICES+=("$BUILD/slices/NotchDeck-$ARCH")
+    BIN_DIRS+=("$BIN_DIR")
 done
 
 echo "==> Assembling NotchDeck.app"
@@ -97,6 +99,21 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create "${SLICES[@]}" -output "$APP/Contents/MacOS/NotchDeck"
 echo "    architectures: $(lipo -archs "$APP/Contents/MacOS/NotchDeck")"
 cp "$ROOT/Sources/NotchDeck/Resources/Info.plist" "$APP/Contents/Info.plist"
+
+# Sparkle (auto-updates). The framework is already universal, so it's copied as is.
+# NotchDeck isn't sandboxed, so Sparkle's optional XPC services aren't needed.
+SPARKLE_SRC="${BIN_DIRS[0]}/Sparkle.framework"
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
+if [[ ! -d "$SPARKLE_SRC" ]]; then
+    echo "!! $SPARKLE_SRC is missing (swift package resolve?)" >&2
+    exit 1
+fi
+mkdir -p "$APP/Contents/Frameworks"
+ditto "$SPARKLE_SRC" "$SPARKLE"
+rm -rf "$SPARKLE/Versions/B/XPCServices" "$SPARKLE/XPCServices"
+if ! otool -l "$APP/Contents/MacOS/NotchDeck" | grep -q "@executable_path/../Frameworks"; then
+    install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/NotchDeck"
+fi
 
 ICON="$ROOT/Sources/NotchDeck/Resources/AppIcon.icns"
 if [[ ! -f "$ICON" ]]; then
@@ -143,6 +160,10 @@ if [[ -d "$APP/Contents/Resources/MediaRemoteAdapter" ]]; then
         \( -name "*.framework" -o -name "MediaRemoteAdapterTestClient" \) \
         -exec "${CODESIGN[@]}" {} \;
 fi
+# Sparkle's helpers first (inside-out), all with the app's identity.
+"${CODESIGN[@]}" "$SPARKLE/Versions/B/Autoupdate"
+"${CODESIGN[@]}" "$SPARKLE/Versions/B/Updater.app"
+"${CODESIGN[@]}" "$SPARKLE"
 "${CODESIGN[@]}" "$APP"
 codesign --verify --strict "$APP"
 if [[ "${VERIFY_DR:-}" == "1" ]]; then

@@ -58,9 +58,39 @@ You need the certificate that `Scripts/setup-signing.sh` created on your Mac
    manager), then delete `~/Desktop/notchdeck-signing.p12`. If the certificate is
    ever lost, every user has to grant Accessibility again.
 
+5. **Create the update key** (macOS updates, Sparkle). Run once; it keeps the
+   private key in your login keychain and prints the public key:
+
+   ```bash
+   swift package resolve && .build/artifacts/sparkle/Sparkle/bin/generate_keys
+   ```
+
+   Put the printed public key into `Sources/NotchDeck/Resources/Info.plist` as the
+   value of `SUPublicEDKey` (replacing `$(SPARKLE_PUBLIC_ED_KEY)`) and commit it. The
+   release workflow refuses to run until it's there.
+
+6. **Add the private update key to the `release` environment**, then back it up
+   next to the .p12 and delete the exported file:
+
+   ```bash
+   .build/artifacts/sparkle/Sparkle/bin/generate_keys -x ~/Desktop/sparkle-private-key.txt
+   ```
+
+   ```bash
+   gh secret set SPARKLE_ED_PRIVATE_KEY --env release --repo AIvanov971/NotchDeck < ~/Desktop/sparkle-private-key.txt
+   ```
+
+   If this key is lost, copies already installed can never update again; users would
+   have to download a new version by hand.
+
+7. **Turn on GitHub Pages** after publishing the first release (the Appcast workflow
+   creates the `gh-pages` branch): Settings → Pages → *Deploy from a branch* →
+   `gh-pages`, folder `/ (root)`. Then
+   <https://aivanov971.github.io/NotchDeck/appcast.xml> should load.
+
 > Anyone with the .p12 can sign an app that macOS treats as NotchDeck, including its
 > Accessibility permission. Never commit it, never store it as a repository-wide
-> secret, and never paste it into an issue or chat.
+> secret, and never paste it into an issue or chat. The same goes for the update key.
 
 ## Making a release
 
@@ -89,6 +119,26 @@ You need the certificate that `Scripts/setup-signing.sh` created on your Mac
    environment when it asks.
 5. When the run finishes, open the draft under Releases, edit the generated notes,
    and click **Publish**. Tags with `-beta.N` are published as prereleases.
+6. Publishing starts the **Appcast** workflow; approve the `release` environment
+   again. It adds the release to the update feed (betas only for people who chose
+   *Beta* in Settings → About), using the release notes as the "What's new" text.
+   Installed copies find it on their next daily check, or right away with
+   **Check for Updates…** in the menu.
+
+## How updates work (macOS)
+
+- The app uses [Sparkle](https://sparkle-project.org) 2. It checks
+  `https://aivanov971.github.io/NotchDeck/appcast.xml` once a day (users can turn
+  that off in Settings → About) and when the user chooses **Check for Updates…**.
+- The feed and every update zip are signed with the update key. The app rejects an
+  unsigned or changed feed (`SURequireSignedFeed`) and any zip whose signature
+  doesn't match `SUPublicEDKey`.
+- Sparkle replaces the app in place. The new copy carries the same signature (the
+  release workflow checks it), so Accessibility stays granted.
+- To try an update without publishing anything, serve a signed test feed from your
+  Mac and point a test copy at it with
+  `defaults write io.github.notchdeck.NotchDeck settings.updates.feedURL http://127.0.0.1:8765/appcast.xml`
+  (delete the key afterwards). Updates still need a valid signature.
 
 ### Trying it without making a release
 

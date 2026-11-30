@@ -205,7 +205,7 @@ windows/NotchDeck.Tests/
   - `updates.autoCheck` and `updates.channel` settings; the channel maps to `allowedChannels` (`beta`)
   - `Info.plist`: `SUFeedURL`, `SUPublicEDKey`, `SUEnableAutomaticChecks`
   - `bundle.sh`: copy `Sparkle.framework` into `Contents/Frameworks`, add an rpath `@executable_path/../Frameworks`, and sign the framework and its XPC services/Autoupdate with the same identity, inside-out
-- **Appcast:** `generate_appcast` in CI, with the EdDSA private key in a GitHub secret. Published to **GitHub Pages** (`gh-pages` branch, `https://aivanov971.github.io/NotchDeck/appcast.xml`) with all items. Beta items carry `<sparkle:channel>beta</sparkle:channel>`.
+- **Appcast:** built by `.github/workflows/appcast.yml` when a release is *published* (never from a draft), using `sign_update` and `Scripts/update-appcast.py`, with the EdDSA private key in the `release` environment. The feed itself is signed too (`SURequireSignedFeed`). Published to **GitHub Pages** (`gh-pages` branch, `https://aivanov971.github.io/NotchDeck/appcast.xml`) with all items. Beta items carry `<sparkle:channel>beta</sparkle:channel>`.
 - **Risks:**
   - SwiftPM binary target combined with per-arch `--triple` builds plus `lipo` (`bundle.sh:54-68`). Sparkle is a universal xcframework, so copy it once and don't lipo it. Verify on the Intel runner (`build.yml` mac-intel job).
   - EdDSA key loss means no more updates. Back it up offline.
