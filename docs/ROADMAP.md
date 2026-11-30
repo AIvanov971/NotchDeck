@@ -245,7 +245,7 @@ windows/NotchDeck.Tests/
 #### Versioning (both platforms, one scheme)
 - One SemVer and **one tag `vX.Y.Z`**, with **one GitHub Release** carrying both platforms' assets.
 - Next release is **v0.3.0** for both (Windows jumps 0.1.0 → 0.3.0). The old `windows-v*` tags stay as history.
-- `CFBundleVersion` = `major*10000 + minor*100 + patch` (0.3.0 → 300, which is greater than today's 3). This keeps Sparkle's ordering monotonic.
+- `CFBundleVersion` = `(major*10000 + minor*100 + patch)*100 + 99` for a final release, `+ N` for `-beta.N` (0.3.0 → 30099, 0.4.0-beta.1 → 40001, 0.4.0 → 40099; all greater than today's 3). This keeps Sparkle's ordering monotonic, betas included.
 - `Scripts/set-version.sh X.Y.Z` updates `Info.plist` (both keys), `NotchDeck.csproj <Version>` and `app.manifest` together. The workflow fails if the tag doesn't match them.
 
 #### Distribution channels
@@ -487,7 +487,7 @@ The original order stays, with two changes:
 ## 6. First concrete PR (0.1): "Single version source + tag-driven release workflow"
 
 **Scope** (small, reviewable, no app-code changes):
-1. `Scripts/set-version.sh <X.Y.Z>`: sets `CFBundleShortVersionString`, sets `CFBundleVersion` (= `M*10000+m*100+p`) in `Sources/NotchDeck/Resources/Info.plist`, `<Version>` in `windows/NotchDeck/NotchDeck.csproj`, and `assemblyIdentity version` in `windows/NotchDeck/app.manifest`. `--check <tag>` mode exits non-zero on a mismatch.
+1. `Scripts/set-version.sh <X.Y.Z>`: sets `CFBundleShortVersionString`, sets `CFBundleVersion` (see Versioning above) in `Sources/NotchDeck/Resources/Info.plist`, `<Version>` in `windows/NotchDeck/NotchDeck.csproj`, and `assemblyIdentity version` in `windows/NotchDeck/app.manifest`. `--check <tag>` mode exits non-zero on a mismatch.
 2. `Scripts/bundle.sh`:
    - Honour `SIGN_KEYCHAIN` and an `OUTPUT_ZIP` name (default unchanged).
    - Add `Scripts/designated-requirement.txt`, generated from the v0.2.1 release build with `codesign -d -r-`, plus a `--verify-dr` check.

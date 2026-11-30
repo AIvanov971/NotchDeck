@@ -1,0 +1,117 @@
+# Releasing NotchDeck
+
+Both apps share one version number and one tag (`vX.Y.Z`). Pushing the tag runs
+[`.github/workflows/release.yml`](../.github/workflows/release.yml), which builds the
+macOS app and both Windows builds and creates a **draft** GitHub release. Publishing
+the draft is the only manual step.
+
+## Why the macOS signature matters
+
+macOS remembers Accessibility (and the other permissions) by the app's
+*designated requirement*: the bundle ID plus the signing certificate. Since v0.2.1
+every release is signed with the same self-signed "NotchDeck Local Signing"
+certificate, so users keep their permissions across updates. A release signed with
+anything else (ad hoc, or a new certificate) makes every user grant Accessibility
+again.
+
+[`Scripts/designated-requirement.txt`](../Scripts/designated-requirement.txt) holds the
+requirement users already trust. The release workflow refuses to publish a build
+that doesn't match it. You can check any build yourself:
+
+```bash
+Scripts/bundle.sh --verify-dr build/NotchDeck.app
+```
+
+Change that file only on purpose, e.g. when moving to an Apple Developer ID, and
+say in the release notes that users must allow Accessibility once more.
+
+## One-time setup
+
+You need the certificate that `Scripts/setup-signing.sh` created on your Mac
+(in `~/Library/Keychains/notchdeck-signing.keychain-db`).
+
+1. **Export it as a .p12 file** with a passphrase you choose. macOS may ask for the
+   keychain password; it's empty, so just press Return.
+
+   ```bash
+   security export -k ~/Library/Keychains/notchdeck-signing.keychain-db -t identities -f pkcs12 -P "CHOOSE-A-PASSPHRASE" -o ~/Desktop/notchdeck-signing.p12
+   ```
+
+2. **Create the `release` environment** in GitHub: repository → Settings →
+   Environments → New environment → `release`. Under *Deployment protection rules*,
+   tick **Required reviewers** and add yourself, so no workflow can use the
+   certificate without your approval.
+
+3. **Add the two secrets to that environment** (not as repository secrets):
+
+   ```bash
+   base64 -i ~/Desktop/notchdeck-signing.p12 | gh secret set MAC_SIGNING_P12 --env release --repo AIvanov971/NotchDeck
+   ```
+
+   ```bash
+   gh secret set MAC_SIGNING_P12_PASSWORD --env release --repo AIvanov971/NotchDeck
+   ```
+
+   (The second command asks for the passphrase from step 1.)
+
+4. **Keep an offline backup** of the .p12 and its passphrase (e.g. in a password
+   manager), then delete `~/Desktop/notchdeck-signing.p12`. If the certificate is
+   ever lost, every user has to grant Accessibility again.
+
+> Anyone with the .p12 can sign an app that macOS treats as NotchDeck, including its
+> Accessibility permission. Never commit it, never store it as a repository-wide
+> secret, and never paste it into an issue or chat.
+
+## Making a release
+
+1. Pick the version and write it into both apps:
+
+   ```bash
+   Scripts/set-version.sh 0.3.0
+   ```
+
+   This updates `Info.plist`, `windows/NotchDeck/NotchDeck.csproj` and
+   `windows/NotchDeck/app.manifest`. Betas look like `0.4.0-beta.1`.
+
+2. Run the checks, then commit and merge to `main` as usual:
+
+   ```bash
+   swift test && make app && Scripts/bundle.sh --verify-dr
+   ```
+
+3. Tag the merged commit and push the tag:
+
+   ```bash
+   git tag v0.3.0 && git push origin v0.3.0
+   ```
+
+4. In the Actions tab, open the **Release** run and approve the `release`
+   environment when it asks.
+5. When the run finishes, open the draft under Releases, edit the generated notes,
+   and click **Publish**. Tags with `-beta.N` are published as prereleases.
+
+### Trying it without making a release
+
+Actions → **Release** → *Run workflow*, enter an existing tag and leave **dry_run**
+ticked. The zips appear as workflow artifacts and no release is created.
+
+## Version numbers
+
+| | Example | Notes |
+|---|---|---|
+| Tag | `v0.3.0`, `v0.4.0-beta.1` | One tag for both apps |
+| `CFBundleShortVersionString` / csproj `<Version>` | `0.3.0`, `0.4.0-beta.1` | What users see |
+| `CFBundleVersion` (build number) | `30099`, `40001` | `(major*10000 + minor*100 + patch)*100` plus 99 for a final release or N for beta N. It only ever goes up, which the macOS updater relies on. |
+| `app.manifest` | `0.3.0.0` | Windows needs four numbers |
+
+## Release files
+
+| File | Contents |
+|---|---|
+| `NotchDeck-macOS-vX.Y.Z.zip` | Universal app (Apple silicon + Intel) |
+| `NotchDeck-Windows-vX.Y.Z-x64.zip` | Self-contained `NotchDeck.exe` |
+| `NotchDeck-Windows-vX.Y.Z-arm64.zip` | Self-contained `NotchDeck.exe` for ARM |
+| `SHA256SUMS.txt` | Checksums of the zips |
+
+Before v0.3.0 the macOS app and the Windows app had separate tags
+(`v0.2.1`, `windows-v0.1.0`). Those releases stay as they are.

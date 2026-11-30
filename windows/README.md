@@ -49,7 +49,7 @@ The macro engine is built so AI can drive it later. A provider will take a reque
 
 ## Install
 
-Download `NotchDeck-Windows-x64.zip` (or `-arm64`) from the [Releases page](https://github.com/AIvanov971/NotchDeck/releases), unzip it anywhere and run `NotchDeck.exe`. The builds aren't code-signed yet, so SmartScreen may say "Windows protected your PC". Click **More info → Run anyway**. Turn on **Launch when I sign in** in Settings to keep it running.
+Download `NotchDeck-Windows-v…-x64.zip` (or `-arm64`) from the [Releases page](https://github.com/AIvanov971/NotchDeck/releases), unzip it anywhere and run `NotchDeck.exe`. The builds aren't code-signed yet, so SmartScreen may say "Windows protected your PC". Click **More info → Run anyway**. Turn on **Launch when I sign in** in Settings to keep it running.
 
 ## Build from source
 
