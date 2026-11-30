@@ -1,0 +1,62 @@
+{
+  "comment": "Canonical NotchDeck modules, shared by the macOS and Windows apps. IDs are permanent (they're settings keys: modules.<id>.enabled); never rename one. Order = order in the island and in Settings. Tests on both platforms check their code against this file.",
+  "schemaVersion": 1,
+  "modules": [
+    {
+      "id": "nowPlaying",
+      "name": "Now Playing",
+      "placements": ["homeCard", "liveActivity"],
+      "platforms": ["macos", "windows"],
+      "legacyEnabledKey": { "macos": "settings.widget.nowPlaying", "windows": "showNowPlaying" }
+    },
+    {
+      "id": "calendar",
+      "name": "Calendar",
+      "placements": ["homeCard"],
+      "platforms": ["macos", "windows"],
+      "legacyEnabledKey": { "macos": "settings.widget.calendar", "windows": "showCalendar" }
+    },
+    {
+      "id": "shelf",
+      "name": "File shelf",
+      "placements": ["tab"],
+      "platforms": ["macos", "windows"],
+      "legacyEnabledKey": { "macos": "settings.widget.shelf", "windows": "showShelf" }
+    },
+    {
+      "id": "clipboard",
+      "name": "Clipboard history",
+      "placements": ["tab"],
+      "platforms": ["macos", "windows"],
+      "legacyEnabledKey": { "macos": "settings.widget.clipboard", "windows": "showClipboard" }
+    },
+    {
+      "id": "macros",
+      "name": "Macros",
+      "placements": ["tab", "liveActivity", "background"],
+      "platforms": ["macos", "windows"],
+      "legacyEnabledKey": { "macos": "settings.widget.macros", "windows": "showMacros" }
+    },
+    {
+      "id": "timer",
+      "name": "Timer",
+      "placements": ["tab", "liveActivity"],
+      "platforms": ["macos", "windows"],
+      "legacyEnabledKey": { "macos": "settings.widget.timer", "windows": "showTimer" }
+    },
+    {
+      "id": "battery",
+      "name": "Battery",
+      "placements": ["headerBadge"],
+      "platforms": ["macos", "windows"],
+      "legacyEnabledKey": { "macos": "settings.widget.battery", "windows": "showBattery" }
+    },
+    {
+      "id": "hud",
+      "name": "Volume and brightness HUD",
+      "placements": ["background"],
+      "platforms": ["macos"],
+      "legacyEnabledKey": { "macos": "settings.widget.hud" }
+    }
+  ]
+}

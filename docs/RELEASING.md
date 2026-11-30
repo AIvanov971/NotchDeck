@@ -141,7 +141,7 @@ You need the certificate that `Scripts/setup-signing.sh` created on your Mac
   release workflow checks it), so Accessibility stays granted.
 - To try an update without publishing anything, serve a signed test feed from your
   Mac and point a test copy at it with
-  `defaults write io.github.notchdeck.NotchDeck settings.updates.feedURL http://127.0.0.1:8765/appcast.xml`
+  `defaults write io.github.notchdeck.NotchDeck updates.feedURL http://127.0.0.1:8765/appcast.xml`
   (delete the key afterwards). Updates still need a valid signature.
 
 ### If a job is cancelled with "not acquired by Runner"

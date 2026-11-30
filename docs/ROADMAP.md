@@ -187,8 +187,8 @@ windows/NotchDeck.Tests/
 - [x] **0.1** Version source and release workflow (see §6) (#2)
 - [x] **0.2** Sparkle on Mac (#3)
 - [x] **0.3** Velopack on Windows (#4)
-- [ ] **0.4** Ship **v0.3.0** on both platforms, the last manual update (#5; done when the release is published)
-- [ ] **0.5** Mac module core plus settings v2 migration (no UI change)
+- [x] **0.4** Ship **v0.3.0** on both platforms, the last manual update (#5; published 2026-11-30, plus fixes #6, #7)
+- [x] **0.5** Mac module core plus settings v2 migration (no UI change) (this PR). `AppSettings` keeps its property names on top of the v2 keys; `ModuleHost` is wired in with 0.7a.
 - [ ] **0.6** Same on Windows, plus the test project
 - [ ] **0.7a/b** Port widgets to modules (mac, then Windows; each widget is one commit)
 - [ ] **0.8** Settings UI generated from the registry
