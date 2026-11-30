@@ -22,6 +22,7 @@ public partial class SettingsWindow : Window
         var version = Assembly.GetExecutingAssembly().GetName().Version;
         VersionText.Text = $"NotchDeck for Windows {version?.ToString(3)} · free and open source (MIT). Updates use Velopack (MIT).";
 
+        AddModuleSwitches();
         UpdateHotkeyProblems();
         _macros.PropertyChanged += OnMacrosChanged;
         UpdateService.Current.PropertyChanged += OnUpdatesChanged;
@@ -31,6 +32,27 @@ public partial class SettingsWindow : Window
             UpdateService.Current.PropertyChanged -= OnUpdatesChanged;
         };
         ShowUpdateState();
+    }
+
+    /// <summary>
+    /// One switch per module, in island order. A module added to ModuleCatalog gets its
+    /// switch here without editing this window.
+    /// </summary>
+    private void AddModuleSwitches()
+    {
+        var settings = AppSettings.Current;
+        foreach (var module in ModuleCatalog.All)
+        {
+            var box = new System.Windows.Controls.CheckBox
+            {
+                Content = module.DisplayName,
+                IsChecked = settings.IsModuleEnabled(module.Id),
+            };
+            var id = module.Id;
+            box.Checked += (_, _) => settings.SetModuleEnabled(id, true);
+            box.Unchecked += (_, _) => settings.SetModuleEnabled(id, false);
+            ModuleSwitches.Children.Add(box);
+        }
     }
 
     private void OnUpdatesChanged(object? sender, PropertyChangedEventArgs e) => ShowUpdateState();
