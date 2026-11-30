@@ -4,19 +4,29 @@ import Observation
 /// Shared state for the notch island and every widget.
 @Observable
 final class NotchViewModel {
-    enum Tab: String, CaseIterable, Identifiable {
-        case home, shelf, clipboard, macros, timer
-        var id: String { rawValue }
+    /// A tab in the open island: Home (built in) or a module's tab.
+    enum IslandTab: Hashable, Identifiable {
+        case home
+        case module(ModuleID)
+
+        var id: String {
+            switch self {
+            case .home: "home"
+            case .module(let id): id.rawValue
+            }
+        }
         var symbol: String {
             switch self {
             case .home: "house.fill"
-            case .shelf: "tray.full.fill"
-            case .clipboard: "doc.on.clipboard.fill"
-            case .macros: "bolt.fill"
-            case .timer: "timer"
+            case .module(let id): ModuleCatalog.descriptor(for: id)?.symbol ?? "square"
             }
         }
-        var title: String { rawValue.capitalized }
+        var title: String {
+            switch self {
+            case .home: "Home"
+            case .module(let id): ModuleCatalog.descriptor(for: id)?.displayName ?? id.rawValue
+            }
+        }
     }
 
     /// Short-lived content shown in the collapsed island (HUDs, charging).
@@ -27,18 +37,20 @@ final class NotchViewModel {
     }
 
     /// What decorates the collapsed island beside the notch.
+    /// Built-in accessories (HUD, charging, macro recording/playback) win over module
+    /// live activities; `.activity` is the module activity chosen by the host.
     enum Accessory: Equatable {
-        case none, music, timer, charging, hud, recording, macroPlaying
+        case none, charging, hud, recording, macroPlaying
+        case activity(ModuleID, sideWidth: CGFloat)
 
         var sideWidth: CGFloat {
             switch self {
             case .none: 0
-            case .music: 44
-            case .timer: 64
             case .charging: 60
             case .hud: 96
             case .recording: 70
             case .macroPlaying: 70
+            case .activity(_, let width): width
             }
         }
     }
@@ -46,7 +58,7 @@ final class NotchViewModel {
     // MARK: Window state
     var isExpanded = false
     var isPaused = false
-    var tab: Tab = .home
+    var tab: IslandTab = .home
     var notchSize = CGSize(width: 180, height: 32)
     var hasPhysicalNotch = true
     var isDropTargeted = false
@@ -72,19 +84,46 @@ final class NotchViewModel {
     @ObservationIgnored var onScreenChoiceChanged: (() -> Void)?
     @ObservationIgnored private var transientWork: DispatchWorkItem?
 
+    // MARK: Modules
+    /// Owned by AppDelegate (set before `start()`); nil in previews.
+    @ObservationIgnored weak var mediaKeys: MediaKeyController?
+    /// True only while the user turns the HUD on in Settings, so it may ask for Accessibility.
+    @ObservationIgnored var hudPromptsForPermission = false
+    /// Runs the widgets as modules (see ModuleCatalog). Created in `init`.
+    @ObservationIgnored private(set) var host: ModuleHost!
+
     init() {
         battery.onPowerConnected = { [weak self] percent in
             self?.showTransient(.charging(percent: percent), for: 3)
         }
+        host = ModuleHost(registrations: makeRegistrations())
+    }
+
+    /// The built-in modules, in island order. The models live as long as the island;
+    /// a module only starts, stops and shows them.
+    private func makeRegistrations() -> [ModuleRegistration] {
+        [
+            ModuleRegistration(ModuleCatalog.nowPlaying) { [unowned self] _ in NowPlayingModule(model: nowPlaying) },
+            ModuleRegistration(ModuleCatalog.calendar) { [unowned self] _ in CalendarModule(model: calendar) },
+            ModuleRegistration(ModuleCatalog.shelf) { [unowned self] _ in
+                ShelfModule(model: shelf, isDropTargeted: { [unowned self] in isDropTargeted })
+            },
+            ModuleRegistration(ModuleCatalog.clipboard) { [unowned self] _ in ClipboardModule(model: clipboard) },
+            ModuleRegistration(ModuleCatalog.macros) { [unowned self] _ in MacrosModule(service: macros) },
+            ModuleRegistration(ModuleCatalog.timer) { [unowned self] _ in TimerModule(model: timer) },
+            ModuleRegistration(ModuleCatalog.battery) { [unowned self] _ in BatteryModule(monitor: battery) },
+            ModuleRegistration(ModuleCatalog.hud) { [unowned self] _ in
+                HudModule(controller: { [weak self] in self?.mediaKeys },
+                          promptForPermission: { [weak self] in self?.hudPromptsForPermission ?? false })
+            },
+        ]
     }
 
     func start() {
-        if settings.showBattery { battery.start() }
-        if settings.showClipboard { clipboard.start() }
-        if settings.showNowPlaying { nowPlaying.start() }
-        if settings.showMacros { macros.start() }
-        calendar.refreshAuthorization()
+        host.start()
     }
+
+    var isShelfEnabled: Bool { host.isRunning(.shelf) }
 
     var accessory: Accessory {
         if let transient {
@@ -94,27 +133,17 @@ final class NotchViewModel {
         // A recording is always shown, so it is never forgotten in the background.
         if macros.isRecording { return .recording }
         if macros.isPlaying { return .macroPlaying }
-        guard settings.liveActivities else { return .none }
-        if settings.showTimer && timer.isRunning { return .timer }
-        if settings.showNowPlaying && nowPlaying.info.isPlaying { return .music }
-        return .none
+        guard settings.liveActivities, let activity = host.currentActivity else { return .none }
+        return .activity(activity.id, sideWidth: activity.sideWidth)
     }
 
     var collapsedSize: CGSize {
         CGSize(width: notchSize.width + accessory.sideWidth * 2, height: notchSize.height)
     }
 
-    /// Tabs whose widgets are enabled.
-    var visibleTabs: [Tab] {
-        Tab.allCases.filter { tab in
-            switch tab {
-            case .home: true
-            case .shelf: settings.showShelf
-            case .clipboard: settings.showClipboard
-            case .macros: settings.showMacros
-            case .timer: settings.showTimer
-            }
-        }
+    /// Home, then the tabs of the running modules.
+    var visibleTabs: [IslandTab] {
+        [.home] + host.visibleTabs.map { .module($0) }
     }
 
     func showTransient(_ value: Transient, for seconds: Double = 1.6) {
@@ -127,7 +156,7 @@ final class NotchViewModel {
 
     func didExpand() {
         if !visibleTabs.contains(tab) { tab = .home }
-        if settings.showCalendar { calendar.reload() }
+        (host.module(.calendar) as? CalendarModule)?.reload()
     }
 
     func didCollapse() {

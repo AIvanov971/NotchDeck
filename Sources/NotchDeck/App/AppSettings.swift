@@ -23,15 +23,7 @@ final class AppSettings {
     var collapseDelay: Double { didSet { defaults.set(Self.ms(collapseDelay), forKey: SettingsKeys.closeDelayMs) } }
     var screenChoice: ScreenChoice { didSet { defaults.set(screenChoice.rawValue, forKey: SettingsKeys.screen) } }
 
-    // Module switches. Same keys as ModuleHost (modules.<id>.enabled).
-    var showCalendar: Bool { didSet { setEnabled(.calendar, showCalendar) } }
-    var showNowPlaying: Bool { didSet { setEnabled(.nowPlaying, showNowPlaying) } }
-    var showShelf: Bool { didSet { setEnabled(.shelf, showShelf) } }
-    var showClipboard: Bool { didSet { setEnabled(.clipboard, showClipboard) } }
-    var showTimer: Bool { didSet { setEnabled(.timer, showTimer) } }
-    var showBattery: Bool { didSet { setEnabled(.battery, showBattery) } }
-    var replaceSystemHUD: Bool { didSet { setEnabled(.hud, replaceSystemHUD) } }
-    var showMacros: Bool { didSet { setEnabled(.macros, showMacros) } }
+    // Module on/off switches (modules.<id>.enabled) belong to ModuleHost.
 
     var liveActivities: Bool { didSet { defaults.set(liveActivities, forKey: SettingsKeys.liveActivities) } }
 
@@ -75,22 +67,10 @@ final class AppSettings {
         hoverDelay = Double(defaults.integer(forKey: SettingsKeys.openDelayMs)) / 1000
         collapseDelay = Double(defaults.integer(forKey: SettingsKeys.closeDelayMs)) / 1000
         screenChoice = ScreenChoice(rawValue: defaults.string(forKey: SettingsKeys.screen) ?? "") ?? .builtIn
-        showCalendar = defaults.bool(forKey: SettingsKeys.moduleEnabled(.calendar))
-        showNowPlaying = defaults.bool(forKey: SettingsKeys.moduleEnabled(.nowPlaying))
-        showShelf = defaults.bool(forKey: SettingsKeys.moduleEnabled(.shelf))
-        showClipboard = defaults.bool(forKey: SettingsKeys.moduleEnabled(.clipboard))
-        showTimer = defaults.bool(forKey: SettingsKeys.moduleEnabled(.timer))
-        showBattery = defaults.bool(forKey: SettingsKeys.moduleEnabled(.battery))
-        replaceSystemHUD = defaults.bool(forKey: SettingsKeys.moduleEnabled(.hud))
-        showMacros = defaults.bool(forKey: SettingsKeys.moduleEnabled(.macros))
         liveActivities = defaults.bool(forKey: SettingsKeys.liveActivities)
         macroRecordHotkey = defaults.string(forKey: SettingsKeys.macroRecordHotkey) ?? "Ctrl+Alt+R"
         macroPlayLastHotkey = defaults.string(forKey: SettingsKeys.macroPlayLastHotkey) ?? "Ctrl+Alt+P"
         recordMouseMoves = defaults.bool(forKey: SettingsKeys.macroRecordMouseMoves)
-    }
-
-    private func setEnabled(_ id: ModuleID, _ on: Bool) {
-        defaults.set(on, forKey: SettingsKeys.moduleEnabled(id))
     }
 
     private static func ms(_ seconds: Double) -> Int { Int((seconds * 1000).rounded()) }

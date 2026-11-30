@@ -196,7 +196,7 @@ final class NotchWindowController {
                 self.expandWork = nil
                 // Still inside after the delay?
                 guard self.hotRect.contains(NSEvent.mouseLocation) else { return }
-                if fileDrag && self.vm.settings.showShelf { self.vm.tab = .shelf }
+                if fileDrag && self.vm.isShelfEnabled { self.vm.tab = .module(.shelf) }
                 self.setExpanded(true)
             }
             expandWork = work

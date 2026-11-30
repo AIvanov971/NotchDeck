@@ -9,6 +9,8 @@ private struct TestDefaults {
     init() { defaults = UserDefaults(suiteName: name)! }
     func cleanUp() { defaults.removePersistentDomain(forName: name) }
     func settings() -> AppSettings { AppSettings(defaults: defaults, domain: name) }
+    /// A module's switch as ModuleHost reads it (registered default: on).
+    func enabled(_ id: ModuleID) -> Bool { defaults.bool(forKey: SettingsKeys.moduleEnabled(id)) }
 }
 
 @Suite("Settings v2 migration")
@@ -17,7 +19,7 @@ struct SettingsMigrationTests {
         let t = TestDefaults(); defer { t.cleanUp() }
         let s = t.settings()
         #expect(t.defaults.integer(forKey: SettingsKeys.schemaVersion) == 2)
-        #expect(s.showClipboard && s.showTimer && s.showMacros && s.replaceSystemHUD)
+        #expect(t.enabled(.clipboard) && t.enabled(.timer) && t.enabled(.macros) && t.enabled(.hud))
         #expect(s.hoverDelay == 0.05)
         #expect(s.collapseDelay == 0.3)
         #expect(s.screenChoice == .builtIn)
@@ -45,10 +47,10 @@ struct SettingsMigrationTests {
         for (key, value) in v1 { t.defaults.set(value, forKey: key) }
 
         let s = t.settings()
-        #expect(!s.showClipboard)
-        #expect(!s.showTimer)
-        #expect(!s.replaceSystemHUD)
-        #expect(s.showNowPlaying && s.showShelf && s.showCalendar)
+        #expect(!t.enabled(.clipboard))
+        #expect(!t.enabled(.timer))
+        #expect(!t.enabled(.hud))
+        #expect(t.enabled(.nowPlaying) && t.enabled(.shelf) && t.enabled(.calendar))
         #expect(s.hoverDelay == 0.2)
         #expect(s.collapseDelay == 1.25)
         #expect(s.screenChoice == .main)
@@ -68,7 +70,8 @@ struct SettingsMigrationTests {
         t.defaults.set(false, forKey: "settings.widget.shelf")
         t.defaults.set(0.4, forKey: "settings.hoverDelay")
         let s = t.settings()
-        s.showShelf = true
+        ModuleHost(registrations: [ModuleRegistration(ModuleCatalog.shelf) { _ in ShelfStub() }],
+                   defaults: t.defaults).setEnabled(.shelf, true)
         s.hoverDelay = 0.1
         // v0.3.0 would still read the values from before the update.
         #expect(t.defaults.object(forKey: "settings.widget.shelf") as? Bool == false)
@@ -110,12 +113,15 @@ struct SettingsMigrationTests {
     @Test func savesChangesUnderV2Keys() {
         let t = TestDefaults(); defer { t.cleanUp() }
         let s = t.settings()
-        s.showMacros = false
+        s.liveActivities = false
         s.collapseDelay = 0.75
         s.macroPlayLastHotkey = "Ctrl+Alt+L"
         let reloaded = t.settings()
-        #expect(!reloaded.showMacros)
+        #expect(!reloaded.liveActivities)
         #expect(reloaded.collapseDelay == 0.75)
         #expect(reloaded.macroPlayLastHotkey == "Ctrl+Alt+L")
     }
 }
+
+/// A do-nothing module for tests that only need ModuleHost to save a switch.
+private final class ShelfStub: NotchModule {}
