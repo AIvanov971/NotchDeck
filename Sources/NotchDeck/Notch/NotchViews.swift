@@ -74,8 +74,8 @@ struct NotchRootView: View {
                 get: { vm.isDropTargeted },
                 set: { vm.isDropTargeted = $0 })
             ) { providers in
-                guard vm.settings.showShelf else { return false }
-                vm.tab = .shelf
+                guard vm.isShelfEnabled else { return false }
+                vm.tab = .module(.shelf)
                 vm.shelf.add(providers: providers)
                 return true
             }
@@ -110,10 +110,8 @@ struct CollapsedView: View {
         switch vm.accessory {
         case .none:
             EmptyView()
-        case .music:
-            ArtworkView(image: vm.nowPlaying.info.artwork, size: 20, corner: 5)
-        case .timer:
-            Image(systemName: "timer").foregroundStyle(.orange)
+        case .activity:
+            vm.host.currentActivity?.leading
         case .charging:
             Image(systemName: "bolt.fill").foregroundStyle(.green)
         case .hud:
@@ -134,13 +132,8 @@ struct CollapsedView: View {
         switch vm.accessory {
         case .none:
             EmptyView()
-        case .music:
-            WaveformView(isAnimating: vm.nowPlaying.info.isPlaying)
-                .frame(width: 18, height: 14)
-        case .timer:
-            Text(vm.timer.remainingText)
-                .monospacedDigit()
-                .foregroundStyle(.orange)
+        case .activity:
+            vm.host.currentActivity?.trailing
         case .charging:
             if case .charging(let percent) = vm.transient {
                 Text("\(percent)%").foregroundStyle(.green)
@@ -229,8 +222,8 @@ struct ExpandedView: View {
             Color.clear.frame(width: vm.notchSize.width + 12)
 
             HStack(spacing: 10) {
-                if vm.settings.showBattery && vm.battery.hasBattery {
-                    BatteryBadge(battery: vm.battery)
+                ForEach(vm.host.headerBadges, id: \.self) { id in
+                    vm.host.module(id)?.makeHeaderBadge()
                 }
                 Button {
                     AppDelegate.shared?.showSettings()
@@ -252,14 +245,8 @@ struct ExpandedView: View {
         switch vm.tab {
         case .home:
             HomeView(vm: vm)
-        case .shelf:
-            ShelfWidget(shelf: vm.shelf, isTargeted: vm.isDropTargeted)
-        case .clipboard:
-            ClipboardWidget(clipboard: vm.clipboard)
-        case .macros:
-            MacrosWidget(service: vm.macros)
-        case .timer:
-            TimerWidget(timer: vm.timer)
+        case .module(let id):
+            vm.host.module(id)?.makeTabView()
         }
     }
 }
@@ -268,16 +255,13 @@ struct HomeView: View {
     let vm: NotchViewModel
 
     var body: some View {
+        let cards = vm.host.homeCards
         HStack(spacing: 12) {
-            if vm.settings.showNowPlaying {
-                NowPlayingWidget(model: vm.nowPlaying)
+            ForEach(cards, id: \.self) { id in
+                vm.host.module(id)?.makeHomeCard()
                     .frame(maxWidth: .infinity)
             }
-            if vm.settings.showCalendar {
-                CalendarWidget(model: vm.calendar)
-                    .frame(maxWidth: .infinity)
-            }
-            if !vm.settings.showNowPlaying && !vm.settings.showCalendar {
+            if cards.isEmpty {
                 Text("Turn on Calendar or Now Playing in Settings.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

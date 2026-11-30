@@ -58,23 +58,25 @@ private struct GeneralSettings: View {
 private struct WidgetSettings: View {
     let vm: NotchViewModel
 
+    /// A module's on/off switch; the host starts or stops it.
+    private func module(_ id: ModuleID) -> Binding<Bool> {
+        Binding(get: { vm.host.isEnabled(id) }, set: { vm.host.setEnabled(id, $0) })
+    }
+
     var body: some View {
         @Bindable var settings = vm.settings
         Form {
             Section("Home") {
-                Toggle("Now Playing", isOn: $settings.showNowPlaying)
-                    .onChange(of: settings.showNowPlaying) { _, on in on ? vm.nowPlaying.start() : vm.nowPlaying.stop() }
-                Toggle("Calendar", isOn: $settings.showCalendar)
+                Toggle("Now Playing", isOn: module(.nowPlaying))
+                Toggle("Calendar", isOn: module(.calendar))
             }
             Section("Tabs") {
-                Toggle("File shelf", isOn: $settings.showShelf)
-                Toggle("Clipboard history", isOn: $settings.showClipboard)
-                    .onChange(of: settings.showClipboard) { _, on in on ? vm.clipboard.start() : vm.clipboard.stop() }
-                Toggle("Timer", isOn: $settings.showTimer)
+                Toggle("File shelf", isOn: module(.shelf))
+                Toggle("Clipboard history", isOn: module(.clipboard))
+                Toggle("Timer", isOn: module(.timer))
             }
             Section("Macros") {
-                Toggle("Macro recorder", isOn: $settings.showMacros)
-                    .onChange(of: settings.showMacros) { _, on in on ? vm.macros.start() : vm.macros.shutdown() }
+                Toggle("Macro recorder", isOn: module(.macros))
                 HotkeySettingRow(title: "Record / stop", text: $settings.macroRecordHotkey) {
                     vm.macros.registerHotkeys()
                 }
@@ -88,10 +90,9 @@ private struct WidgetSettings: View {
                 Button("Open Macro Studio…") { AppDelegate.shared?.showMacroStudio(selecting: nil) }
             }
             Section("System") {
-                Toggle("Battery indicator & charging animation", isOn: $settings.showBattery)
-                    .onChange(of: settings.showBattery) { _, on in if on { vm.battery.start() } }
+                Toggle("Battery indicator & charging animation", isOn: module(.battery))
                 Toggle("Replace volume & brightness HUD", isOn: Binding(
-                    get: { settings.replaceSystemHUD },
+                    get: { vm.host.isEnabled(.hud) },
                     set: { AppDelegate.shared?.setHUDEnabled($0) }))
                 Text("The HUD needs Accessibility permission to read the volume and brightness keys.")
                     .font(.caption)

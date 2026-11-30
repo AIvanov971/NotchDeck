@@ -45,80 +45,65 @@ struct ModuleCatalogTests {
 
 // MARK: Host
 
-/// Fake modules for the host tests. Each records what happened to it.
-@MainActor
-private enum Log {
-    static var events: [String] = []
-}
+/// A fake module that records what happened to it.
+private final class FakeModule: NotchModule {
+    let id: String
+    let log: Log
+    var priority: Int?
 
-@MainActor
-private final class TabModule: NotchModule {
-    static let descriptor = ModuleDescriptor(
-        id: ModuleID("testTab"), displayName: "Tab", symbol: "square", placements: [.tab],
-        permissions: [], defaultEnabled: true, legacyEnabledKey: nil)
-    init(context: ModuleContext) {}
-    func start() { Log.events.append("start testTab") }
-    func stop() { Log.events.append("stop testTab") }
-}
+    init(_ id: String, log: Log, priority: Int?) {
+        self.id = id
+        self.log = log
+        self.priority = priority
+    }
 
-@MainActor
-private final class CardModule: NotchModule {
-    static let descriptor = ModuleDescriptor(
-        id: ModuleID("testCard"), displayName: "Card", symbol: "square", placements: [.homeCard, .liveActivity],
-        permissions: [], defaultEnabled: true, legacyEnabledKey: nil)
-    static var priority = 1
-    init(context: ModuleContext) {}
-    func start() { Log.events.append("start testCard") }
-    func stop() { Log.events.append("stop testCard") }
+    func start() { log.events.append("start \(id)") }
+    func stop() { log.events.append("stop \(id)") }
     var liveActivity: LiveActivity? {
-        LiveActivity(id: Self.descriptor.id, priority: Self.priority, sideWidth: 40,
-                     leading: AnyView(EmptyView()), trailing: AnyView(EmptyView()))
+        priority.map { LiveActivity(id: ModuleID(id), priority: $0, sideWidth: 40,
+                                    leading: AnyView(EmptyView()), trailing: AnyView(EmptyView())) }
     }
 }
 
-@MainActor
-private final class ActivityModule: NotchModule {
-    static let descriptor = ModuleDescriptor(
-        id: ModuleID("testActivity"), displayName: "Activity", symbol: "square", placements: [.tab, .liveActivity],
-        permissions: [], defaultEnabled: false, legacyEnabledKey: nil)
-    init(context: ModuleContext) {}
-    func start() { Log.events.append("start testActivity") }
-    func stop() { Log.events.append("stop testActivity") }
-    var liveActivity: LiveActivity? {
-        LiveActivity(id: Self.descriptor.id, priority: 5, sideWidth: 60,
-                     leading: AnyView(EmptyView()), trailing: AnyView(EmptyView()))
-    }
+private final class Log {
+    var events: [String] = []
+    var made: [String: FakeModule] = [:]
 }
 
-@MainActor
-private final class UnavailableModule: NotchModule {
-    static let descriptor = ModuleDescriptor(
-        id: ModuleID("testUnavailable"), displayName: "Unavailable", symbol: "square", placements: [.tab],
-        permissions: [], defaultEnabled: true, legacyEnabledKey: nil)
-    static var isAvailable: Bool { false }
-    init(context: ModuleContext) { Log.events.append("init testUnavailable") }
-    func start() {}
-    func stop() {}
-}
-
-@MainActor
-@Suite("Module host", .serialized)
+@Suite("Module host")
 struct ModuleHostTests {
     private let suite = "io.github.notchdeck.tests.\(UUID().uuidString)"
     private var defaults: UserDefaults { UserDefaults(suiteName: suite)! }
+    private let log = Log()
+
+    private func register(_ id: String, _ placements: ModulePlacement, on: Bool = true,
+                          priority: Int? = nil, available: Bool = true) -> ModuleRegistration {
+        let descriptor = ModuleDescriptor(id: ModuleID(id), displayName: id, symbol: "square",
+                                          placements: placements, permissions: [],
+                                          defaultEnabled: on, legacyEnabledKey: nil)
+        let log = log
+        return ModuleRegistration(descriptor, isAvailable: { available }) { _ in
+            log.events.append("make \(id)")
+            let module = FakeModule(id, log: log, priority: priority)
+            log.made[id] = module
+            return module
+        }
+    }
 
     private func makeHost() -> ModuleHost {
-        Log.events = []
-        CardModule.priority = 1
-        return ModuleHost(types: [TabModule.self, CardModule.self, ActivityModule.self, UnavailableModule.self],
-                          defaults: defaults)
+        ModuleHost(registrations: [
+            register("testTab", .tab),
+            register("testCard", [.homeCard, .liveActivity], priority: 1),
+            register("testActivity", [.tab, .liveActivity], on: false, priority: 5),
+            register("testUnavailable", .tab, available: false),
+        ], defaults: defaults)
     }
 
     @Test func startsEnabledAvailableModulesInOrder() {
         defer { defaults.removePersistentDomain(forName: suite) }
         let host = makeHost()
         host.start()
-        #expect(Log.events == ["start testTab", "start testCard"])  // testActivity off by default; unavailable skipped
+        #expect(log.events == ["make testTab", "start testTab", "make testCard", "start testCard"])
         #expect(host.visibleTabs == [ModuleID("testTab")])
         #expect(host.homeCards == [ModuleID("testCard")])
         #expect(host.headerBadges.isEmpty)
@@ -130,13 +115,11 @@ struct ModuleHostTests {
         host.start()
         host.setEnabled(ModuleID("testActivity"), true)
         host.setEnabled(ModuleID("testTab"), false)
-        #expect(Log.events.suffix(2) == ["start testActivity", "stop testTab"])
+        #expect(log.events.suffix(3) == ["make testActivity", "start testActivity", "stop testTab"])
         #expect(host.visibleTabs == [ModuleID("testActivity")])
         #expect(defaults.object(forKey: "modules.testActivity.enabled") as? Bool == true)
         #expect(defaults.object(forKey: "modules.testTab.enabled") as? Bool == false)
-
-        // A new host (next launch) reads the saved switches.
-        let next = ModuleHost(types: [TabModule.self, ActivityModule.self], defaults: defaults)
+        let next = makeHost()  // next launch reads the saved switches
         #expect(next.isEnabled(ModuleID("testActivity")))
         #expect(!next.isEnabled(ModuleID("testTab")))
     }
@@ -145,9 +128,9 @@ struct ModuleHostTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let host = makeHost()
         host.setEnabled(ModuleID("testActivity"), true)
-        #expect(Log.events.isEmpty)
+        #expect(log.events.isEmpty)
         host.start()
-        #expect(Log.events.contains("start testActivity"))
+        #expect(log.events.contains("start testActivity"))
     }
 
     @Test func highestPriorityLiveActivityWins() {
@@ -157,7 +140,7 @@ struct ModuleHostTests {
         #expect(host.currentActivity?.id == ModuleID("testCard"))
         host.setEnabled(ModuleID("testActivity"), true)
         #expect(host.currentActivity?.id == ModuleID("testActivity"))  // priority 5 > 1
-        CardModule.priority = 5
+        log.made["testCard"]?.priority = 5
         #expect(host.currentActivity?.id == ModuleID("testCard"))      // tie: earlier module wins
     }
 
@@ -166,7 +149,7 @@ struct ModuleHostTests {
         let host = makeHost()
         host.start()
         host.stop()
-        #expect(Log.events.suffix(2) == ["stop testCard", "stop testTab"])
+        #expect(log.events.suffix(2) == ["stop testCard", "stop testTab"])
         #expect(host.running.isEmpty)
         #expect(host.currentActivity == nil)
     }
@@ -176,7 +159,17 @@ struct ModuleHostTests {
         let host = makeHost()
         host.start()
         host.setEnabled(ModuleID("testUnavailable"), true)
-        #expect(!Log.events.contains("init testUnavailable"))
+        #expect(!log.events.contains("make testUnavailable"))
         #expect(host.module(ModuleID("testUnavailable")) == nil)
+    }
+
+    @Test func previewModeCreatesButNeverStarts() {
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let host = makeHost()
+        host.start(startModules: false)
+        #expect(log.events == ["make testTab", "make testCard"])
+        #expect(host.visibleTabs == [ModuleID("testTab")])
+        host.stop()
+        #expect(log.events == ["make testTab", "make testCard"])
     }
 }

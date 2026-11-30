@@ -13,6 +13,8 @@ enum PreviewRenderer {
 
         let vm = NotchViewModel()
         vm.notchSize = CGSize(width: 185, height: 32)
+        // Modules are created for their views but not started (no polling, no shortcuts).
+        vm.host.start(startModules: false)
         loadSampleData(into: vm)
 
         let states: [(String, (NotchViewModel) -> Void)] = [
@@ -34,15 +36,15 @@ enum PreviewRenderer {
                 vm.isExpanded = true
                 vm.tab = .home
             }),
-            ("expanded-shelf", { vm in vm.tab = .shelf }),
-            ("expanded-clipboard", { vm in vm.tab = .clipboard }),
+            ("expanded-shelf", { vm in vm.tab = .module(.shelf) }),
+            ("expanded-clipboard", { vm in vm.tab = .module(.clipboard) }),
             ("expanded-timer", { vm in
                 vm.timer.start(seconds: 25 * 60)
-                vm.tab = .timer
+                vm.tab = .module(.timer)
             }),
             ("expanded-macros", { vm in
                 vm.timer.cancel()
-                vm.tab = .macros
+                vm.tab = .module(.macros)
             }),
             ("expanded-macros-recording", { vm in
                 vm.macros.loadPreview(macros: vm.macros.macros, state: .recording(started: Date().addingTimeInterval(-14)))

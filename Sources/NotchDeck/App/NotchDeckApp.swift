@@ -25,7 +25,7 @@ private struct MenuContent: View {
             }
             .disabled(!updater.canCheckForUpdates)
         }
-        if delegate.vm.settings.showMacros {
+        if delegate.vm.host.isEnabled(.macros) {
             Divider()
             Button(delegate.vm.macros.isRecording ? "Stop Recording Macro" : "Record Macro") {
                 delegate.vm.macros.toggleRecording()
@@ -82,25 +82,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.start()
         windowController = controller
 
-        vm.start()
-
+        // The HUD module drives the media keys, so they exist before the modules start.
         let keys = MediaKeyController(vm: vm)
-        if vm.settings.replaceSystemHUD { keys.start(promptForPermission: false) }
         mediaKeys = keys
+        vm.mediaKeys = keys
+
+        vm.start()
 
         UpdaterController.shared.start()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        vm.nowPlaying.stop()
-        vm.macros.shutdown()
-        mediaKeys?.stop()
+        vm.host.stop()
     }
 
     /// Turns the volume/brightness HUD replacement on or off (called from Settings).
+    /// Only this path asks for Accessibility; at launch the HUD just waits for it.
     func setHUDEnabled(_ enabled: Bool) {
-        vm.settings.replaceSystemHUD = enabled
-        if enabled { mediaKeys?.start(promptForPermission: true) } else { mediaKeys?.stop() }
+        vm.hudPromptsForPermission = enabled
+        vm.host.setEnabled(.hud, enabled)
+        vm.hudPromptsForPermission = false
     }
 
     /// Opens Macro Studio, optionally with one macro selected.

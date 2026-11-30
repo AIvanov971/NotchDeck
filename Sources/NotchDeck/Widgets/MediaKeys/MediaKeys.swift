@@ -80,7 +80,7 @@ final class MediaKeyController {
 
     /// Returns true when the event was handled and should be swallowed.
     fileprivate func handle(type: CGEventType, event: CGEvent) -> Bool {
-        guard vm.settings.replaceSystemHUD else { return false }
+        guard vm.host.isEnabled(.hud) else { return false }
 
         if type == .keyDown || type == .keyUp {
             let code = event.getIntegerValueField(.keyboardEventKeycode)
