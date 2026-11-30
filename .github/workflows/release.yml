@@ -32,7 +32,9 @@ concurrency:
 jobs:
   version:
     name: Check version
-    runs-on: macos-15
+    # Intel macOS runners: GitHub's arm64 macOS runners are often short of
+    # capacity, and a job that waits ~15 minutes for one is cancelled.
+    runs-on: macos-15-intel
     outputs:
       tag: ${{ steps.v.outputs.tag }}
       prerelease: ${{ steps.v.outputs.prerelease }}
@@ -58,7 +60,10 @@ jobs:
   mac:
     name: macOS app
     needs: version
-    runs-on: macos-15
+    # Intel works for the universal app: bundle.sh builds arm64 and x86_64
+    # separately and lipo-merges them, and the Now Playing helper is built for
+    # both (CMAKE_OSX_ARCHITECTURES). The DR check below still guards the signature.
+    runs-on: macos-15-intel
     # Holds the signing secrets; add yourself as a required reviewer.
     environment: release
     env:
