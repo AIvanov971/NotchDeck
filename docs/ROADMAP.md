@@ -183,11 +183,11 @@ windows/NotchDeck.Tests/
 **Reordered within Phase 0: release pipeline and updaters first, then the module refactor.** Every release before the updater ships is another manual download for every user. The module refactor is also the riskiest change, so it should reach users through a channel that can push a fix the same day.
 
 **PR sequence:**
-- [ ] **0.0** `docs/ROADMAP.md`
-- [ ] **0.1** Version source and release workflow (see §6)
-- [ ] **0.2** Sparkle on Mac
-- [ ] **0.3** Velopack on Windows
-- [ ] **0.4** Ship **v0.3.0** on both platforms, the last manual update
+- [x] **0.0** `docs/ROADMAP.md` (#1)
+- [x] **0.1** Version source and release workflow (see §6) (#2)
+- [x] **0.2** Sparkle on Mac (#3)
+- [x] **0.3** Velopack on Windows (#4)
+- [ ] **0.4** Ship **v0.3.0** on both platforms, the last manual update (#5; done when the release is published)
 - [ ] **0.5** Mac module core plus settings v2 migration (no UI change)
 - [ ] **0.6** Same on Windows, plus the test project
 - [ ] **0.7a/b** Port widgets to modules (mac, then Windows; each widget is one commit)

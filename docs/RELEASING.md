@@ -103,6 +103,10 @@ You need the certificate that `Scripts/setup-signing.sh` created on your Mac
    This updates `Info.plist`, `windows/NotchDeck/NotchDeck.csproj` and
    `windows/NotchDeck/app.manifest`. Betas look like `0.4.0-beta.1`.
 
+   Write the release notes in `docs/release-notes/v0.3.0.md` (Markdown, for
+   users). They become the GitHub release text and the "What's new" in the Mac
+   update window. Without the file, GitHub lists the merged pull requests instead.
+
 2. Run the checks, then commit and merge to `main` as usual:
 
    ```bash
