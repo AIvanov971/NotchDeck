@@ -23,13 +23,8 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="20,4,20,20">
             <TextBlock Style="{StaticResource Section}" Text="Widgets" />
-            <CheckBox Content="Now Playing" IsChecked="{Binding ShowNowPlaying}" />
-            <CheckBox Content="Calendar" IsChecked="{Binding ShowCalendar}" />
-            <CheckBox Content="File shelf" IsChecked="{Binding ShowShelf}" />
-            <CheckBox Content="Clipboard history" IsChecked="{Binding ShowClipboard}" />
-            <CheckBox Content="Timer" IsChecked="{Binding ShowTimer}" />
-            <CheckBox Content="Macros" IsChecked="{Binding ShowMacros}" />
-            <CheckBox Content="Battery level in the header" IsChecked="{Binding ShowBattery}" />
+            <!-- One switch per module in ModuleCatalog, added in SettingsWindow.xaml.cs. -->
+            <StackPanel x:Name="ModuleSwitches" />
 
             <TextBlock Style="{StaticResource Section}" Text="Behaviour" />
             <CheckBox Content="Show live activities while closed (music, timer)" IsChecked="{Binding LiveActivities}" />

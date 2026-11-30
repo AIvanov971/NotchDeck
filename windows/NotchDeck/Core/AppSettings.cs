@@ -50,6 +50,32 @@ public sealed class AppSettings : ObservableObject
 
     private bool Enabled(ModuleDescriptor module) => Get(SettingsKeys.ModuleEnabled(module.Id), module.DefaultEnabled);
 
+    public bool IsModuleEnabled(string id) =>
+        ModuleCatalog.Find(id) is { } module && Enabled(module);
+
+    /// <summary>
+    /// Turns a module on or off from Settings. Raises the matching Show… property, so the
+    /// island's bindings update and IslandViewModel tells ModuleHost to start/stop it.
+    /// </summary>
+    public void SetModuleEnabled(string id, bool on)
+    {
+        if (ModuleCatalog.Find(id) is null || IsModuleEnabled(id) == on) return;
+        Store.Set(SettingsKeys.ModuleEnabled(id), on);
+        if (ShowPropertyFor(id) is { } property) OnPropertyChanged(property);
+    }
+
+    private static string? ShowPropertyFor(string id) => id switch
+    {
+        ModuleIds.NowPlaying => nameof(ShowNowPlaying),
+        ModuleIds.Calendar => nameof(ShowCalendar),
+        ModuleIds.Shelf => nameof(ShowShelf),
+        ModuleIds.Clipboard => nameof(ShowClipboard),
+        ModuleIds.Timer => nameof(ShowTimer),
+        ModuleIds.Macros => nameof(ShowMacros),
+        ModuleIds.Battery => nameof(ShowBattery),
+        _ => null,
+    };
+
     // Island
     /// <summary>Show music / timer / recording indicators while the island is closed.</summary>
     public bool LiveActivities { get => Get(SettingsKeys.LiveActivities, true); set => Set(SettingsKeys.LiveActivities, value, LiveActivities); }
