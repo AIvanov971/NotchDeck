@@ -1,0 +1,73 @@
+name: Distribute
+
+# After a stable release is published: update the Homebrew cask in AIvanov971/homebrew-tap
+# and open a microsoft/winget-pkgs pull request. Each job skips with a notice until its
+# token exists (see docs/RELEASING.md, "Homebrew and winget").
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release, e.g. v0.3.1
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  homebrew:
+    if: ${{ github.event_name == 'workflow_dispatch' || (!github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v')) }}
+    runs-on: ubuntu-latest
+    environment: release
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update Casks/notchdeck.rb in the tap
+        run: |
+          if [[ -z "$TAP_TOKEN" ]]; then
+            echo "::notice::HOMEBREW_TAP_TOKEN isn't set; skipping Homebrew. See docs/RELEASING.md."
+            exit 0
+          fi
+          VERSION="${TAG#v}"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "NotchDeck-macOS-$TAG.zip" --dir dist
+          SHA="$(sha256sum "dist/NotchDeck-macOS-$TAG.zip" | cut -d' ' -f1)"
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/AIvanov971/homebrew-tap.git" tap
+          mkdir -p tap/Casks
+          sed -e "s/^  version \".*\"/  version \"$VERSION\"/" -e "s/^  sha256 \".*\"/  sha256 \"$SHA\"/" \
+            packaging/homebrew/notchdeck.rb > tap/Casks/notchdeck.rb
+          cd tap
+          git add Casks/notchdeck.rb
+          if git diff --cached --quiet; then echo "The cask is already at $VERSION."; exit 0; fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "notchdeck $VERSION"
+          git push
+
+  winget:
+    if: ${{ github.event_name == 'workflow_dispatch' || (!github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v')) }}
+    runs-on: windows-latest
+    environment: release
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+    steps:
+      - name: Open a winget-pkgs pull request
+        # Works once AIvanov971.NotchDeck is in winget-pkgs (the first version is
+        # submitted by hand from packaging/winget/).
+        shell: pwsh
+        run: |
+          if (-not $env:WINGET_TOKEN) {
+            Write-Output "::notice::WINGET_TOKEN isn't set; skipping winget. See docs/RELEASING.md."
+            exit 0
+          }
+          $version = $env:TAG.Substring(1)
+          $base = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG"
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          ./wingetcreate.exe update AIvanov971.NotchDeck --version $version `
+            --urls "$base/NotchDeck-Windows-$env:TAG-x64-Setup.exe|x64" "$base/NotchDeck-Windows-$env:TAG-arm64-Setup.exe|arm64" `
+            --submit --token $env:WINGET_TOKEN

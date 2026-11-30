@@ -193,7 +193,7 @@ windows/NotchDeck.Tests/
 - [x] **0.7a/b** Port widgets to modules. Mac (0.7a, #11): the island's tabs, Home cards, header badge and live activity come from `ModuleHost`; `Tab` and the `show…` switches are gone. Windows (0.7b): `ModuleHost` starts/stops the widgets, decides which tabs can open and picks the live activity; the island's XAML pages and the `Show…` switches stay (same `modules.<id>.enabled` values) until 0.8 builds Settings from the registry.
 - [ ] **0.8** Settings UI generated from the registry. Mac done in 0.8a (Widgets tab from the module list; module options via `makeSettingsView()`). Windows (0.8b): Settings switches from the catalog.
 - [ ] **0.8c** Windows island's tab buttons, pages and Home cards from the running modules (`Create…View`), replacing the fixed XAML and `Show…` bindings. Needs checking on a Windows PC while reviewing.
-- [ ] **0.9** Homebrew tap and winget
+- [ ] **0.9** Homebrew tap and winget. Cask, winget manifests and `distribute.yml` added (#15). Tap `AIvanov971/homebrew-tap` is live (passes `brew audit`; install needs `brew trust`) and `HOMEBREW_TAP_TOKEN` is set. Waiting on the first winget submission and `WINGET_TOKEN`.
 
 #### Auto-update on Mac: Sparkle 2 (2.10.x, MIT, SPM)
 - **Signing:** Sparkle accepts an update if the **EdDSA signature is valid *or*** the Apple code signature is valid and matches. EdDSA alone is enough, so the self-signed identity works with no Developer ID needed.

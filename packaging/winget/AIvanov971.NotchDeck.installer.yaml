@@ -1,0 +1,23 @@
+# winget installer manifest: the Velopack Setup.exe from the GitHub release.
+# It installs per user into %LocalAppData%\NotchDeck (no admin) and updates itself.
+PackageIdentifier: AIvanov971.NotchDeck
+PackageVersion: 0.3.0
+InstallerType: exe
+Scope: user
+InstallModes:
+- silent
+- silentWithProgress
+InstallerSwitches:
+  Silent: --silent
+  SilentWithProgress: --silent
+UpgradeBehavior: install
+ReleaseDate: 2026-11-30
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/AIvanov971/NotchDeck/releases/download/v0.3.0/NotchDeck-Windows-v0.3.0-x64-Setup.exe
+  InstallerSha256: 7EAC5635805C2BF3C191D8759CD95F808118085E16D6BCF20D049614AC46302B
+- Architecture: arm64
+  InstallerUrl: https://github.com/AIvanov971/NotchDeck/releases/download/v0.3.0/NotchDeck-Windows-v0.3.0-arm64-Setup.exe
+  InstallerSha256: 60E6736DFC54B25E303D78F69435526B6931F6BCA7F5CBA54B8B6852920FDB55
+ManifestType: installer
+ManifestVersion: 1.10.0
