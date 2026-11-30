@@ -7,7 +7,9 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Intel: GitHub's arm64 macOS runners are often short of capacity, and a job
+    # that waits ~15 minutes for one is cancelled. The app is still universal.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
         with:
