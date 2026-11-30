@@ -169,7 +169,8 @@ done, each part just logs a notice and skips. Betas aren't distributed this way.
 1. Create a **public** repository `AIvanov971/homebrew-tap` and add
    [`packaging/homebrew/notchdeck.rb`](../packaging/homebrew/notchdeck.rb) as
    `Casks/notchdeck.rb`. People can then install with
-   `brew install --cask aivanov971/tap/notchdeck`.
+   `brew tap aivanov971/tap && brew trust aivanov971/tap && brew install --cask aivanov971/tap/notchdeck`
+   (Homebrew 7 refuses casks from a tap you haven't trusted).
 2. Create a fine-grained personal access token with *Contents: Read and write* on
    `homebrew-tap` only, and add it to the `release` environment:
 
