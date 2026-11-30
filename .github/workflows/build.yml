@@ -54,6 +54,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Run tests
+        # Same tests for both architectures; once is enough.
+        if: matrix.rid == 'win-x64'
+        run: dotnet test windows/NotchDeck.Tests -c Release
       - name: Publish
         working-directory: windows/NotchDeck
         run: >

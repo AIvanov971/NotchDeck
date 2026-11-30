@@ -1,14 +1,18 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.Win32;
 
 namespace NotchDeck.Core;
 
-/// <summary>User preferences, saved to %APPDATA%\NotchDeck\settings.json on every change.</summary>
+/// <summary>
+/// User preferences in %APPDATA%\NotchDeck\settings.json (settings schema v2, see
+/// <see cref="SettingsKeys"/>), saved on every change. Settings written by v0.3.0 and
+/// earlier are moved over once by <see cref="SettingsMigration"/>. The property names
+/// are unchanged, so bindings and PropertyChanged listeners keep working.
+/// </summary>
 public sealed class AppSettings : ObservableObject
 {
     public static string DataDirectory { get; } =
@@ -16,125 +20,79 @@ public sealed class AppSettings : ObservableObject
 
     private static string FilePath => Path.Combine(DataDirectory, "settings.json");
 
-    private static readonly JsonSerializerOptions Json = new()
+    public static AppSettings Current { get; private set; } = new(SettingsStore.InMemory());
+
+    /// <summary>Reads settings.json (migrating or setting aside an unreadable file).</summary>
+    public static void Load() => Current = new AppSettings(SettingsStore.Load(FilePath, Log.Write));
+
+    public AppSettings(SettingsStore store) => Store = store;
+
+    /// <summary>The underlying file; ModuleHost uses the same one.</summary>
+    public SettingsStore Store { get; }
+
+    private T Get<T>(string key, T fallback) => Store.Get(key, fallback);
+
+    private void Set<T>(string key, T value, T current, [CallerMemberName] string? name = null)
     {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-    };
-
-    private static bool s_loading;
-
-    public static AppSettings Current { get; private set; } = new();
-
-    public static void Load()
-    {
-        s_loading = true;
-        try
-        {
-            if (File.Exists(FilePath))
-                Current = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new AppSettings();
-        }
-        catch (Exception ex)
-        {
-            Log.Write("Couldn't read settings, using defaults: " + ex.Message);
-            Current = new AppSettings();
-        }
-        finally
-        {
-            s_loading = false;
-        }
+        if (EqualityComparer<T>.Default.Equals(value, current)) return;
+        Store.Set(key, value);
+        OnPropertyChanged(name);
     }
 
-    public void Save()
-    {
-        if (s_loading) return;
-        try
-        {
-            Directory.CreateDirectory(DataDirectory);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex);
-        }
-    }
+    // Modules
+    public bool ShowNowPlaying { get => Enabled(ModuleCatalog.NowPlaying); set => Set(SettingsKeys.ModuleEnabled(ModuleIds.NowPlaying), value, ShowNowPlaying); }
+    public bool ShowCalendar { get => Enabled(ModuleCatalog.Calendar); set => Set(SettingsKeys.ModuleEnabled(ModuleIds.Calendar), value, ShowCalendar); }
+    public bool ShowShelf { get => Enabled(ModuleCatalog.Shelf); set => Set(SettingsKeys.ModuleEnabled(ModuleIds.Shelf), value, ShowShelf); }
+    public bool ShowClipboard { get => Enabled(ModuleCatalog.Clipboard); set => Set(SettingsKeys.ModuleEnabled(ModuleIds.Clipboard), value, ShowClipboard); }
+    public bool ShowTimer { get => Enabled(ModuleCatalog.Timer); set => Set(SettingsKeys.ModuleEnabled(ModuleIds.Timer), value, ShowTimer); }
+    public bool ShowMacros { get => Enabled(ModuleCatalog.Macros); set => Set(SettingsKeys.ModuleEnabled(ModuleIds.Macros), value, ShowMacros); }
+    public bool ShowBattery { get => Enabled(ModuleCatalog.Battery); set => Set(SettingsKeys.ModuleEnabled(ModuleIds.Battery), value, ShowBattery); }
 
-    private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
-    {
-        if (SetProperty(ref field, value, name)) Save();
-    }
+    private bool Enabled(ModuleDescriptor module) => Get(SettingsKeys.ModuleEnabled(module.Id), module.DefaultEnabled);
 
-    // Widgets
-    private bool _showNowPlaying = true;
-    public bool ShowNowPlaying { get => _showNowPlaying; set => Set(ref _showNowPlaying, value); }
-
-    private bool _showCalendar = true;
-    public bool ShowCalendar { get => _showCalendar; set => Set(ref _showCalendar, value); }
-
-    private bool _showShelf = true;
-    public bool ShowShelf { get => _showShelf; set => Set(ref _showShelf, value); }
-
-    private bool _showClipboard = true;
-    public bool ShowClipboard { get => _showClipboard; set => Set(ref _showClipboard, value); }
-
-    private bool _showTimer = true;
-    public bool ShowTimer { get => _showTimer; set => Set(ref _showTimer, value); }
-
-    private bool _showMacros = true;
-    public bool ShowMacros { get => _showMacros; set => Set(ref _showMacros, value); }
-
-    private bool _showBattery = true;
-    public bool ShowBattery { get => _showBattery; set => Set(ref _showBattery, value); }
-
-    // Behaviour
-    private bool _liveActivities = true;
+    // Island
     /// <summary>Show music / timer / recording indicators while the island is closed.</summary>
-    public bool LiveActivities { get => _liveActivities; set => Set(ref _liveActivities, value); }
+    public bool LiveActivities { get => Get(SettingsKeys.LiveActivities, true); set => Set(SettingsKeys.LiveActivities, value, LiveActivities); }
 
-    private int _openDelayMs = 150;
-    public int OpenDelayMs { get => _openDelayMs; set => Set(ref _openDelayMs, Math.Clamp(value, 0, 2000)); }
+    public int OpenDelayMs
+    {
+        get => Math.Clamp(Get(SettingsKeys.OpenDelayMs, 150), 0, 2000);
+        set => Set(SettingsKeys.OpenDelayMs, Math.Clamp(value, 0, 2000), OpenDelayMs);
+    }
 
-    private int _closeDelayMs = 400;
-    public int CloseDelayMs { get => _closeDelayMs; set => Set(ref _closeDelayMs, Math.Clamp(value, 0, 5000)); }
+    public int CloseDelayMs
+    {
+        get => Math.Clamp(Get(SettingsKeys.CloseDelayMs, 400), 0, 5000);
+        set => Set(SettingsKeys.CloseDelayMs, Math.Clamp(value, 0, 5000), CloseDelayMs);
+    }
 
-    private bool _hideInFullscreen = true;
-    public bool HideInFullscreen { get => _hideInFullscreen; set => Set(ref _hideInFullscreen, value); }
+    public bool HideInFullscreen { get => Get(SettingsKeys.HideInFullscreen, true); set => Set(SettingsKeys.HideInFullscreen, value, HideInFullscreen); }
 
     // Calendar
-    private string _calendarFeeds = "";
     /// <summary>One iCal (.ics) URL per line, e.g. the "secret address" from Google or Outlook.</summary>
-    public string CalendarFeeds { get => _calendarFeeds; set => Set(ref _calendarFeeds, value ?? ""); }
+    public string CalendarFeeds { get => Get(SettingsKeys.CalendarFeeds, ""); set => Set(SettingsKeys.CalendarFeeds, value ?? "", CalendarFeeds); }
 
     // Macros
-    private bool _recordMouseMoves = true;
-    public bool RecordMouseMoves { get => _recordMouseMoves; set => Set(ref _recordMouseMoves, value); }
+    public bool RecordMouseMoves { get => Get(SettingsKeys.MacroRecordMouseMoves, true); set => Set(SettingsKeys.MacroRecordMouseMoves, value, RecordMouseMoves); }
+    public string RecordHotkey { get => Get(SettingsKeys.MacroRecordHotkey, "Ctrl+Alt+R"); set => Set(SettingsKeys.MacroRecordHotkey, value ?? "", RecordHotkey); }
+    public string PlayLastHotkey { get => Get(SettingsKeys.MacroPlayLastHotkey, "Ctrl+Alt+P"); set => Set(SettingsKeys.MacroPlayLastHotkey, value ?? "", PlayLastHotkey); }
 
-    private string _recordHotkey = "Ctrl+Alt+R";
-    public string RecordHotkey { get => _recordHotkey; set => Set(ref _recordHotkey, value ?? ""); }
-
-    private string _playLastHotkey = "Ctrl+Alt+P";
-    public string PlayLastHotkey { get => _playLastHotkey; set => Set(ref _playLastHotkey, value ?? ""); }
-
-    // Updates (see UpdateService). Same names as the macOS settings.updates.* keys.
+    // Updates (see UpdateService). Same names as the macOS updates.* keys.
     public const string StableChannel = "stable";
     public const string BetaChannel = "beta";
 
-    private bool _autoCheckUpdates = true;
-    public bool AutoCheckUpdates { get => _autoCheckUpdates; set => Set(ref _autoCheckUpdates, value); }
+    public bool AutoCheckUpdates { get => Get(SettingsKeys.UpdatesAutoCheck, true); set => Set(SettingsKeys.UpdatesAutoCheck, value, AutoCheckUpdates); }
 
-    private string _updateChannel = StableChannel;
     public string UpdateChannel
     {
-        get => _updateChannel;
+        get => Get(SettingsKeys.UpdatesChannel, StableChannel) == BetaChannel ? BetaChannel : StableChannel;
         set
         {
-            if (value != BetaChannel) value = StableChannel;
-            Set(ref _updateChannel, value);
+            Set(SettingsKeys.UpdatesChannel, value == BetaChannel ? BetaChannel : StableChannel, UpdateChannel);
             OnPropertyChanged(nameof(IncludeBetaUpdates));
         }
     }
 
-    [JsonIgnore]
     public bool IncludeBetaUpdates
     {
         get => UpdateChannel == BetaChannel;
@@ -145,7 +103,6 @@ public sealed class AppSettings : ObservableObject
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunValue = "NotchDeck";
 
-    [JsonIgnore]
     public bool LaunchAtLogin
     {
         get

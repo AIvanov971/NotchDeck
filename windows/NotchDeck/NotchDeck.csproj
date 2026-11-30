@@ -30,6 +30,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Module catalog/host and the settings store (no WPF; tested in NotchDeck.Tests). -->
+    <ProjectReference Include="..\NotchDeck.Core\NotchDeck.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Ical.Net" Version="4.3.1" />
     <!-- Installer and automatic updates (MIT). See Core/UpdateService.cs. -->
     <PackageReference Include="Velopack" Version="1.2.161" />

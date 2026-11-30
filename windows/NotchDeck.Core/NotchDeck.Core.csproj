@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Platform-neutral core of NotchDeck for Windows: the module catalog and host,
+    and the settings store with its migration. No WPF here, so the tests
+    (windows/NotchDeck.Tests) also run on macOS and Linux.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>NotchDeck.Core</RootNamespace>
+    <AssemblyName>NotchDeck.Core</AssemblyName>
+  </PropertyGroup>
+
+</Project>
