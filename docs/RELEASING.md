@@ -158,6 +158,45 @@ Actions → **Release** → *Run workflow* (branch `main`) → the tag → untic
 Actions → **Release** → *Run workflow*, enter an existing tag and leave **dry_run**
 ticked. The zips appear as workflow artifacts and no release is created.
 
+## Homebrew and winget
+
+`.github/workflows/distribute.yml` runs when a stable release is published: it updates
+the Homebrew cask and opens a winget pull request. Until the one-time steps below are
+done, each part just logs a notice and skips. Betas aren't distributed this way.
+
+**Homebrew (one time):**
+
+1. Create a **public** repository `AIvanov971/homebrew-tap` and add
+   [`packaging/homebrew/notchdeck.rb`](../packaging/homebrew/notchdeck.rb) as
+   `Casks/notchdeck.rb`. People can then install with
+   `brew install --cask aivanov971/tap/notchdeck`.
+2. Create a fine-grained personal access token with *Contents: Read and write* on
+   `homebrew-tap` only, and add it to the `release` environment:
+
+   ```bash
+   gh secret set HOMEBREW_TAP_TOKEN --env release --repo AIvanov971/NotchDeck
+   ```
+
+The official homebrew/cask repository only takes notarized apps (since Homebrew 5),
+so the tap is the way until NotchDeck has an Apple Developer ID.
+
+**winget (one time):**
+
+1. Submit the first version by hand: in a fork of `microsoft/winget-pkgs`, add the three
+   files from [`packaging/winget/`](../packaging/winget/) under
+   `manifests/a/AIvanov971/NotchDeck/0.3.0/` and open a pull request (or run
+   `wingetcreate submit packaging/winget` on Windows). Microsoft's bots install it,
+   scan it and then merge it; after that `winget install AIvanov971.NotchDeck` works.
+2. Create a classic personal access token with the `public_repo` scope (wingetcreate
+   needs it to open pull requests from your fork) and add it:
+
+   ```bash
+   gh secret set WINGET_TOKEN --env release --repo AIvanov971/NotchDeck
+   ```
+
+From then on each published release updates both by itself. To retry one: Actions →
+**Distribute** → *Run workflow* with the tag.
+
 ## Version numbers
 
 | | Example | Notes |
