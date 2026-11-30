@@ -8,7 +8,7 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <language>en</language>
     <item>
       <title>Version 0.3.0</title>
-      <pubDate>Mon, 30 Nov 2026 20:09:52 GMT</pubDate>
+      <pubDate>Mon, 30 Nov 2026 20:10:29 GMT</pubDate>
       <sparkle:version>30099</sparkle:version>
       <sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
@@ -41,6 +41,6 @@ The `.nupkg` and `.json` files are what installed Windows copies download for up
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: sWbxHUyYe6LaZKGdKIzdEa/L0rI/1Da0MFUP+66QUfptLoATaA5KowxAjei19fnQ4UD3XVBd1OZifzrXSO3ZDA==
+edSignature: QlUocOGGhKGM+dRSPnQKK3nHuenkyD6cEJMtA+IPeN7d+Eqt0Tzsc6XmHs74OMS9ejvePsDUNCVTwbAS5YN8Aw==
 length: 3407
 -->
