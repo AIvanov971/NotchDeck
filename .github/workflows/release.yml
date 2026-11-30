@@ -94,7 +94,13 @@ jobs:
           security import "$RUNNER_TEMP/signing.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign
           rm -f "$RUNNER_TEMP/signing.p12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          # codesign only finds the private key if the keychain is in the search list,
+          # even when it's given with --keychain ("The specified item could not be
+          # found in the keychain" otherwise). The runner is thrown away afterwards.
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
           # The certificate is self-signed (not trusted), so look it up without -v.
+          # Prints the certificate's hash and name only (no secrets).
+          security find-identity -p codesigning "$KEYCHAIN"
           IDENTITY="$(security find-identity -p codesigning "$KEYCHAIN" | awk '/^ *[0-9]+\)/ { print $2; exit }')"
           if [[ -z "$IDENTITY" ]]; then
             echo "::error::No code-signing identity in MAC_SIGNING_P12."
