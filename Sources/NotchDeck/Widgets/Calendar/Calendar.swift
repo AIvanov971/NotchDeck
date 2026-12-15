@@ -62,6 +62,12 @@ final class CalendarModel {
             }
     }
 
+    /// All events in the interval, unsorted; empty without access. Used by workflows.
+    func events(in interval: DateInterval) -> [EKEvent] {
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return [] }
+        return store.events(matching: store.predicateForEvents(withStart: interval.start, end: interval.end, calendars: nil))
+    }
+
     func openCalendarApp() {
         NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/System/Applications/Calendar.app"),
                                            configuration: NSWorkspace.OpenConfiguration())

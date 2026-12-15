@@ -16,6 +16,9 @@ enum PreviewRenderer {
         // Modules are created for their views but not started (no polling, no shortcuts).
         vm.host.start(startModules: false)
         loadSampleData(into: vm)
+        // The tab remembers its list, so put the user's choice back at the end.
+        let showedMacros = AppSettings.shared.showsMacroList
+        defer { AppSettings.shared.showsMacroList = showedMacros }
 
         let states: [(String, (NotchViewModel) -> Void)] = [
             ("collapsed-idle", { vm in
@@ -42,9 +45,19 @@ enum PreviewRenderer {
                 vm.timer.start(seconds: 25 * 60)
                 vm.tab = .module(.timer)
             }),
-            ("expanded-macros", { vm in
+            ("expanded-workflows", { vm in
                 vm.timer.cancel()
+                AppSettings.shared.showsMacroList = false
                 vm.tab = .module(.macros)
+            }),
+            ("expanded-workflow-review", { vm in
+                vm.workflows.loadPreview(workflows: vm.workflows.workflows, composer: .review(sampleDraft()),
+                                         modelStatus: vm.workflows.modelStatus)
+            }),
+            ("expanded-macros", { vm in
+                vm.workflows.loadPreview(workflows: vm.workflows.workflows, composer: .idle,
+                                         modelStatus: vm.workflows.modelStatus)
+                AppSettings.shared.showsMacroList = true
             }),
             ("expanded-macros-recording", { vm in
                 vm.macros.loadPreview(macros: vm.macros.macros, state: .recording(started: Date().addingTimeInterval(-14)))
@@ -144,12 +157,34 @@ enum PreviewRenderer {
         form.steps = (0..<118).map { _ in MacroStep(delayMs: 90, .move(x: 400, y: 300)) }
         vm.macros.loadPreview(macros: [form, rename, standup], state: .idle)
 
+        var translate = Workflow()
+        translate.name = "Translate what I copy"
+        translate.trigger = WorkflowTrigger(type: .clipboardChanged)
+        translate.steps = [WorkflowStep(.askAI, "Translate it to English"), WorkflowStep(.notify, WorkflowPlaceholder.previous)]
+        var morning = Workflow()
+        morning.name = "Morning start"
+        morning.enabled = true
+        morning.trigger = WorkflowTrigger(type: .schedule, value: "0 9 * * 1-5")
+        morning.steps = [WorkflowStep(.openApp, "Calendar"), WorkflowStep(.runMacro, standup.id)]
+        vm.workflows.loadPreview(workflows: [translate, morning, sampleDraft().workflow], composer: .idle,
+                                 modelStatus: .ready(name: "qwen3:8b", installed: ["qwen3:8b"]))
+
         vm.clipboard.items = [
             .init(content: .text("https://github.com/notchdeck/NotchDeck"), date: now.addingTimeInterval(-40), sourceApp: "Safari"),
             .init(content: .text("let island = NotchShape(topRadius: 14, bottomRadius: 26)"), date: now.addingTimeInterval(-300), sourceApp: "Xcode"),
             .init(content: .image(sampleArtwork()), date: now.addingTimeInterval(-900), sourceApp: "Preview"),
             .init(content: .text("Meeting notes: ship v0.1 on Friday"), date: now.addingTimeInterval(-3600), sourceApp: "Notes"),
         ]
+    }
+
+    private static func sampleDraft() -> WorkflowDraft {
+        var workflow = Workflow()
+        workflow.name = "Invoice summaries"
+        workflow.request = "When a PDF lands in Downloads, summarise it and show me"
+        workflow.enabled = true
+        workflow.trigger = WorkflowTrigger(type: .fileAdded, value: "~/Downloads/*.pdf")
+        workflow.steps = [WorkflowStep(.askAI, "Summarise it in two sentences"), WorkflowStep(.notify, WorkflowPlaceholder.previous)]
+        return WorkflowDraft(workflow: workflow)
     }
 
     private static func sampleArtwork() -> NSImage {

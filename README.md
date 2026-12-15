@@ -14,9 +14,10 @@ NotchDeck is a free, open-source app that turns the notch on your MacBook into a
 | **Clipboard history** | The last 25 things you copied, held in memory only. Anything a password manager marks as secret is skipped. |
 | **Timer** | One-click countdowns. The remaining time shows beside the notch, and you get a notification when it ends. |
 | **Battery** | Battery level in the panel header, plus a short charging animation when you plug in. |
+| **Workflows** | Say what you want in a sentence, in any language your model knows: "When I copy text, translate it to English and show me". A language model on your Mac turns it into steps, you check them, and NotchDeck runs them. Needs the free [Ollama](https://ollama.com) app. |
 | **Macros** | Record your keyboard and mouse once, then replay it with a click or a shortcut. Change the speed, repeat or loop it, and edit the steps in Macro Studio. Macros use the same JSON files as the Windows version. |
 | **Volume & brightness HUD** | The volume and brightness keys show their level inside the notch instead of the big system pop-up. |
-| **Live activities** | While the panel is closed, small indicators sit beside the notch: artwork and a waveform while music plays, a countdown while a timer runs, a red **REC** while a macro is recording. |
+| **Live activities** | While the panel is closed, small indicators sit beside the notch: artwork and a waveform while music plays, a countdown while a timer runs, the current step while a workflow runs, a red **REC** while a macro is recording. |
 
 | Closed, music playing | Volume HUD |
 |---|---|
@@ -25,6 +26,10 @@ NotchDeck is a free, open-source app that turns the notch on your MacBook into a
 | Clipboard | Timer |
 |---|---|
 | ![](docs/screenshots/expanded-clipboard.png) | ![](docs/screenshots/expanded-timer.png) |
+
+| Workflows | Checking a new workflow |
+|---|---|
+| ![](docs/screenshots/expanded-workflows.png) | ![](docs/screenshots/expanded-workflow-review.png) |
 
 | Macros | Recording a macro |
 |---|---|
@@ -36,9 +41,33 @@ Macs without a notch, and external displays, get a small "virtual notch" at the 
 
 **NotchDeck for Windows** brings the same idea to PCs: a black island at the top centre of the screen that opens when you rest the pointer there, with Now Playing, Calendar, File shelf, Clipboard history, Timer and Battery. It has the same macro recorder, and macros can be shared between the two. See [windows/README.md](windows/README.md).
 
+## Workflows
+
+1. Install [Ollama](https://ollama.com/download) and a model, e.g. `ollama pull qwen3:8b`. NotchDeck uses the models you already have; choose one in Settings → Widgets.
+2. Open the notch, go to the **Workflows** tab (the wand), write what should happen and when, and click **Create**.
+3. Check the steps. **Turn on** starts it, **Edit…** opens Workflow Studio, **Back** throws it away.
+
+| It can start when | It can do |
+|---|---|
+| you click Run, or press a shortcut | ask the AI about the copied text or the new file |
+| it's a certain time, on the days you choose | show a notification or copy the result |
+| you copy text | open an app or a web address |
+| a file appears in a folder (e.g. only PDFs) | start the timer |
+| a meeting is about to start | run an Apple Shortcut, or play a macro |
+
+**Good to know**
+
+- The text goes only to Ollama on your Mac. (If you pick one of Ollama's cloud models, Ollama sends it on.)
+- The AI suggests steps when you create a workflow. Once it's on, it always does the steps you approved: what the AI answers is used as text, and can't decide what gets opened or run. There is no step that runs shell commands.
+- Copied passwords are skipped if your password manager marks them as secret. Anything else you copy is read by workflows that start when you copy text.
+- If the Mac was asleep, a scheduled workflow still runs up to 15 minutes late; after that it's skipped. Calendar workflows need the Calendar permission.
+- The AI reads text, PDF, RTF and Word files, up to 12,000 characters. Workflow Studio says so when only the beginning was used.
+- Files that appear in a watched folder while that same workflow is running a Shortcut or a macro don't start it again, so it can't go round in circles.
+- Workflows are saved as JSON in `~/Library/Application Support/NotchDeck/Workflows`.
+
 ## Macros
 
-1. Open the notch, go to the **Macros** tab (the lightning bolt) and click **Record**, or press **⌃⌥R** (Control-Option-R) anywhere.
+1. Open the notch, go to the **Workflows** tab (the wand), switch to **Macros** and click **Record**, or press **⌃⌥R** (Control-Option-R) anywhere.
 2. Do the task. A red **REC** and the elapsed time stay beside the notch while you record.
 3. Press **⌃⌥R** again, or open the notch and click **Stop and save**.
 
@@ -95,10 +124,11 @@ NotchDeck only asks for a permission when you use the feature that needs it:
 
 | Permission | Used for |
 |---|---|
-| Calendars | Reading your events. Nothing is changed or sent anywhere. |
+| Calendars | Reading your events, also for workflows that start before a meeting. Nothing is changed or sent anywhere. |
 | Accessibility | Catching the volume and brightness keys for the notch HUD, and recording and playing macros. You can turn either off in Settings → Widgets. |
 | Automation (Music, Spotify) | Only used by the fallback music backend, when the system Now Playing helper can't run. |
-| Notifications | The alert when a timer finishes. |
+| Notifications | The alert when a timer finishes, and workflows that show one. |
+| Downloads, Desktop, Documents | Only if you turn on a workflow that watches one of these folders. |
 
 Settings → Permissions shows what's granted and has buttons that open the right System Settings page.
 
@@ -121,6 +151,7 @@ The file lists the app's signature and whether Accessibility is granted (`access
 - **Now Playing:** since macOS 15.4, Apple only lets its own apps use the private MediaRemote framework. NotchDeck bundles [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter), which runs through the system's `/usr/bin/perl` (allowed to use the framework) and streams JSON updates. If its self-test fails, NotchDeck falls back to AppleScript for Apple Music and Spotify.
 - **Volume and brightness** use a `CGEventTap` together with CoreAudio and the DisplayServices framework.
 - **Macros** record with a `CGEventTap` and replay by posting `CGEvent`s from a background thread. Every posted event is tagged, so playback is never recorded again. Global shortcuts use Carbon's `RegisterEventHotKey`, which needs no extra permission.
+- **Workflows** are plain data: one trigger and a list of steps ([WorkflowModels.swift](Sources/NotchDeck/Workflows/WorkflowModels.swift)). The model has to answer in a fixed JSON schema, and the result is checked before it can be turned on. Other model providers plug in through `AIModel` in [WorkflowAI.swift](Sources/NotchDeck/Workflows/WorkflowAI.swift).
 
 ## Project layout
 
@@ -130,8 +161,9 @@ Sources/NotchDeck/
   Notch/      window, hover logic, island shape and views
   Widgets/    Calendar, NowPlaying, Shelf, Clipboard, Timer, Battery, MediaKeys
   Macros/     models + JSON, recorder, player, shortcuts, Macros tab, Macro Studio
+  Workflows/  models + rules, Ollama client, triggers, runner, Workflows tab, Workflow Studio
   Settings/   Settings window
-Tests/        macro format, shortcut and recorder tests (swift test)
+Tests/        macro, workflow, settings and updater tests (swift test)
 Scripts/      bundle.sh (builds the universal .app), set-version.sh, setup-signing.sh, make-icon.swift
 docs/         ROADMAP.md, RELEASING.md (how releases are built and signed)
 .github/      build.yml (every push), release.yml (version tags)

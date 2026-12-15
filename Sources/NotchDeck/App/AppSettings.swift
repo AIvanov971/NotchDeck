@@ -33,6 +33,10 @@ final class AppSettings {
     var macroPlayLastHotkey: String { didSet { defaults.set(macroPlayLastHotkey, forKey: SettingsKeys.macroPlayLastHotkey) } }
     var recordMouseMoves: Bool { didSet { defaults.set(recordMouseMoves, forKey: SettingsKeys.macroRecordMouseMoves) } }
 
+    /// The Ollama model workflows use; empty = choose automatically.
+    var workflowModel: String { didSet { defaults.set(workflowModel, forKey: SettingsKeys.workflowModel) } }
+    var showsMacroList: Bool { didSet { defaults.set(showsMacroList, forKey: SettingsKeys.showsMacroList) } }
+
     /// Mirrors SMAppService state; refreshed after each change.
     private(set) var launchAtLogin: Bool = SMAppService.mainApp.status == .enabled
 
@@ -71,6 +75,8 @@ final class AppSettings {
         macroRecordHotkey = defaults.string(forKey: SettingsKeys.macroRecordHotkey) ?? "Ctrl+Alt+R"
         macroPlayLastHotkey = defaults.string(forKey: SettingsKeys.macroPlayLastHotkey) ?? "Ctrl+Alt+P"
         recordMouseMoves = defaults.bool(forKey: SettingsKeys.macroRecordMouseMoves)
+        workflowModel = defaults.string(forKey: SettingsKeys.workflowModel) ?? ""
+        showsMacroList = defaults.bool(forKey: SettingsKeys.showsMacroList)
     }
 
     private static func ms(_ seconds: Double) -> Int { Int((seconds * 1000).rounded()) }

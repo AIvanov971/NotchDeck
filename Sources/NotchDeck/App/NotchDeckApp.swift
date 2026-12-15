@@ -31,6 +31,7 @@ private struct MenuContent: View {
                 delegate.vm.macros.toggleRecording()
             }
             Button("Macro Studio…") { delegate.showMacroStudio(selecting: nil) }
+            Button("Workflow Studio…") { delegate.showWorkflowStudio(selecting: nil) }
         }
         Divider()
         Button(delegate.vm.isPaused ? "Resume NotchDeck" : "Pause NotchDeck") {
@@ -51,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var mediaKeys: MediaKeyController?
     private var settingsWindow: NSWindow?
     private var studioWindow: NSWindow?
+    private var workflowWindow: NSWindow?
 
     override init() {
         super.init()
@@ -122,6 +124,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if studioWindow?.isVisible == false { studioWindow?.center() }
         NSApp.activate(ignoringOtherApps: true)
         studioWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Opens Workflow Studio, optionally with one workflow selected.
+    func showWorkflowStudio(selecting id: String?) {
+        vm.onRequestCollapse?()
+        if workflowWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 600),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                                  backing: .buffered, defer: false)
+            window.title = "Workflow Studio"
+            window.isReleasedWhenClosed = false
+            window.setFrameAutosaveName("NotchDeckWorkflowStudio")
+            workflowWindow = window
+        }
+        workflowWindow?.contentViewController = NSHostingController(
+            rootView: WorkflowStudioView(service: vm.workflows, macros: vm.macros, initialSelection: id))
+        if workflowWindow?.isVisible == false { workflowWindow?.center() }
+        NSApp.activate(ignoringOtherApps: true)
+        workflowWindow?.makeKeyAndOrderFront(nil)
     }
 
     func showSettings() {

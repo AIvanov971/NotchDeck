@@ -4,8 +4,10 @@ import UniformTypeIdentifiers
 
 // MARK: - Macros tab (inside the notch)
 
-struct MacrosWidget: View {
+struct MacrosWidget<Picker: View>: View {
     let service: MacroService
+    /// The Workflows / Macros switch, shown as the list's title.
+    @ViewBuilder let picker: Picker
 
     var body: some View {
         HStack(spacing: 12) {
@@ -106,7 +108,7 @@ struct MacrosWidget: View {
     private var library: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Saved").cardTitle()
+                picker
                 Spacer()
                 Button {
                     AppDelegate.shared?.showMacroStudio(selecting: nil)

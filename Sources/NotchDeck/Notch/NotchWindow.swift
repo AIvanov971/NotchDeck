@@ -140,7 +140,9 @@ final class NotchWindowController {
             return event
         }) { monitors.append(local) }
         if let down = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown], handler: { [weak self] _ in
-            self?.dragCountAtMouseDown = NSPasteboard(name: .drag).changeCount
+            guard let self else { return }
+            self.dragCountAtMouseDown = NSPasteboard(name: .drag).changeCount
+            if self.vm.isHeldOpen && !self.expandedRect.contains(NSEvent.mouseLocation) { self.setExpanded(false) }
         }) { monitors.append(down) }
     }
 
@@ -176,9 +178,10 @@ final class NotchWindowController {
         if vm.isExpanded {
             if expandedRect.contains(point) {
                 collapseWork?.cancel(); collapseWork = nil
-            } else if collapseWork == nil {
+            } else if collapseWork == nil && !vm.isHeldOpen {
                 let work = DispatchWorkItem { [weak self] in
                     self?.collapseWork = nil
+                    if self?.vm.isHeldOpen == true { return }
                     self?.setExpanded(false)
                 }
                 collapseWork = work

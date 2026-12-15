@@ -80,7 +80,7 @@ enum ModuleCatalog {
         placements: [.tab], permissions: [],
         defaultEnabled: true, legacyEnabledKey: "settings.widget.clipboard")
     static let macros = ModuleDescriptor(
-        id: .macros, displayName: "Macros", symbol: "bolt.fill",
+        id: .macros, displayName: "Workflows and macros", symbol: "wand.and.stars",
         placements: [.tab, .liveActivity, .background], permissions: [.accessibility],
         defaultEnabled: true, legacyEnabledKey: "settings.widget.macros")
     static let timer = ModuleDescriptor(
