@@ -100,7 +100,7 @@ final class MacroService {
         pendingSaves = [:]
         player.cancel()
         if isRecording { _ = recorder.stop() }
-        GlobalHotkeys.shared.unregisterAll()
+        for id in hotkeyIDs { GlobalHotkeys.shared.unregister(id) }
         hotkeyIDs = []
         started = false
     }
@@ -146,9 +146,16 @@ final class MacroService {
 
     // MARK: Playback
 
-    func play(_ macro: Macro) {
-        guard state == .idle, !macro.steps.isEmpty else { return }
-        guard ensureAccessibility() else { return }
+    /// `completion` gets nil when the macro played to the end, or why it didn't.
+    func play(_ macro: Macro, completion: ((String?) -> Void)? = nil) {
+        guard state == .idle, !macro.steps.isEmpty else {
+            completion?(macro.steps.isEmpty ? "\"\(macro.name)\" has no steps." : "Another macro is recording or playing.")
+            return
+        }
+        guard ensureAccessibility() else {
+            completion?("Macros need Accessibility permission.")
+            return
+        }
         lastError = nil
         lastPlayedID = macro.id
         state = .playing(name: macro.name, done: 0, total: macro.steps.count, loop: 1)
@@ -158,6 +165,7 @@ final class MacroService {
         }, completion: { [weak self] error in
             self?.state = .idle
             if case let .failed(message) = error { self?.lastError = message }
+            completion?(error?.localizedDescription)
         })
     }
 
@@ -259,7 +267,7 @@ final class MacroService {
                 problems.append("\(label): \"\(text)\" isn't a valid shortcut.")
                 return
             }
-            guard hotkey.hasModifiers || (hotkey.key.name.hasPrefix("F") && hotkey.key.name.count > 1) else {
+            guard hotkey.canBeGlobal else {
                 problems.append("\(label): add ⌃, ⌥, ⇧ or ⌘ to \(hotkey.symbols).")
                 return
             }

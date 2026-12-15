@@ -77,6 +77,7 @@ final class NotchViewModel {
     let shelf = ShelfModel()
     let nowPlaying = NowPlayingModel()
     let macros = MacroService()
+    let workflows: WorkflowService
 
     // MARK: Hooks set by the window controller
     @ObservationIgnored var onRequestExpand: (() -> Void)?
@@ -93,6 +94,7 @@ final class NotchViewModel {
     @ObservationIgnored private(set) var host: ModuleHost!
 
     init() {
+        workflows = WorkflowService(timer: timer, macros: macros, calendar: calendar)
         battery.onPowerConnected = { [weak self] percent in
             self?.showTransient(.charging(percent: percent), for: 3)
         }
@@ -109,7 +111,9 @@ final class NotchViewModel {
                 ShelfModule(model: shelf, isDropTargeted: { [unowned self] in isDropTargeted })
             },
             ModuleRegistration(ModuleCatalog.clipboard) { [unowned self] _ in ClipboardModule(model: clipboard) },
-            ModuleRegistration(ModuleCatalog.macros) { [unowned self] _ in MacrosModule(service: macros) },
+            ModuleRegistration(ModuleCatalog.macros) { [unowned self] _ in
+                MacrosModule(service: macros, workflows: workflows)
+            },
             ModuleRegistration(ModuleCatalog.timer) { [unowned self] _ in TimerModule(model: timer) },
             ModuleRegistration(ModuleCatalog.battery) { [unowned self] _ in BatteryModule(monitor: battery) },
             ModuleRegistration(ModuleCatalog.hud) { [unowned self] _ in
@@ -122,6 +126,10 @@ final class NotchViewModel {
     func start() {
         host.start()
     }
+
+    /// The user is typing in the island, so moving the pointer away doesn't close it.
+    /// A click outside still does.
+    var isHeldOpen: Bool { workflows.isTyping }
 
     var isShelfEnabled: Bool { host.isRunning(.shelf) }
 

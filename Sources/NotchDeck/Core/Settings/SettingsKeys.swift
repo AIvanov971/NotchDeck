@@ -20,6 +20,10 @@ enum SettingsKeys {
     static let macroRecordHotkey = module(.macros, "recordHotkey")
     static let macroPlayLastHotkey = module(.macros, "playLastHotkey")
     static let macroRecordMouseMoves = module(.macros, "recordMouseMoves")
+    /// The Ollama model for workflows; empty = choose automatically.
+    static let workflowModel = module(.macros, "aiModel")
+    /// The tab shows the macro list instead of the workflows.
+    static let showsMacroList = module(.macros, "showsMacroList")
 
     // Updates
     static let updatesChannel = "updates.channel"

@@ -604,24 +604,27 @@ enum Launcher {
             return openURL(URL(fileURLWithPath: path), args: args)
         }
 
-        // Bundle identifier, app name, or a Windows program name.
-        if target.contains("."), !target.lowercased().hasSuffix(".exe"),
-           let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: target) {
-            return openURL(url, args: args)
+        if let app = applicationURL(named: target) { return openURL(app, args: args) }
+        return "Couldn't find \"\(target)\" on this Mac."
+    }
+
+    /// Finds an app by bundle identifier, name, or Windows program name.
+    static func applicationURL(named rawName: String) -> URL? {
+        var name = rawName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty, !name.contains("/") else { return nil }
+        if name.contains("."), !name.lowercased().hasSuffix(".exe"),
+           let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: name) {
+            return url
         }
-        var name = target
         if name.lowercased().hasSuffix(".exe") { name = String(name.dropLast(4)) }
         if name.lowercased().hasSuffix(".app") { name = String(name.dropLast(4)) }
         name = windowsAliases[name.lowercased()] ?? name
         let folders = ["/Applications", "/System/Applications", "/System/Applications/Utilities",
-                       "/Applications/Utilities", ("~/Applications" as NSString).expandingTildeInPath]
-        for folder in folders {
-            let candidate = "\(folder)/\(name).app"
-            if FileManager.default.fileExists(atPath: candidate) {
-                return openURL(URL(fileURLWithPath: candidate), args: args)
-            }
-        }
-        return "Couldn't find \"\(target)\" on this Mac."
+                       "/Applications/Utilities", ("~/Applications" as NSString).expandingTildeInPath,
+                       "/System/Library/CoreServices"] // Finder
+        return folders.map { "\($0)/\(name).app" }
+            .first { FileManager.default.fileExists(atPath: $0) }
+            .map { URL(fileURLWithPath: $0) }
     }
 
     private static func openURL(_ url: URL, args: [String]) -> String? {
@@ -665,10 +668,6 @@ final class GlobalHotkeys {
     func unregister(_ id: UInt32) {
         if let ref = refs.removeValue(forKey: id) { UnregisterEventHotKey(ref) }
         handlers.removeValue(forKey: id)
-    }
-
-    func unregisterAll() {
-        for id in Array(refs.keys) { unregister(id) }
     }
 
     fileprivate func fire(_ id: UInt32) {

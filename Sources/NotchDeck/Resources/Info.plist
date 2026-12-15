@@ -28,12 +28,23 @@
 	<string>14.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>NotchDeck can read and control what is playing in Music and Spotify.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>NotchDeck shows your upcoming events in the notch.</string>
+	<string>NotchDeck shows your upcoming events in the notch, and can run your workflows before a meeting.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>NotchDeck shows your upcoming events in the notch.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>A workflow you turned on watches this folder for new files.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>A workflow you turned on watches this folder for new files.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>A workflow you turned on watches this folder for new files.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
